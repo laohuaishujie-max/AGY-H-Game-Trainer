@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>AGY RPG 修改器 · 社区版</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #272622;
+  --muted: #68645b;
+  --line: #e4ded4;
+  --paper: #fffcf7;
+  --yellow: #ffe48b;
+  --mint: #b9dfce;
+  --pink: #f6bac6;
+  --sky: #bcdff2;
+}
+* { box-sizing: border-box }
+body { margin: 0; color: var(--ink); background: #f6f3ed; font: 14px/1.55 Nunito,"Microsoft YaHei UI","Microsoft YaHei",sans-serif }
+button,input,select { font: inherit; color: inherit }
+button,a,input,select { -webkit-tap-highlight-color: transparent }
+button { cursor: pointer; background: var(--paper); border: 1px solid #cfc9bf; border-radius: 22px; padding: 8px 15px }
+button:hover { border-color: #777268; background: #f3efe6 }
+button.primary,.tabs button.active { background: var(--ink); color: white; border-color: var(--ink); font-weight: 700 }
+button.primary:hover,.tabs button.active:hover { background: #454139 }
+button.danger { color: #99404c }
+button:disabled { opacity: .5; cursor: not-allowed }
+:focus-visible { outline: 3px solid #367d9c; outline-offset: 2px }
+input,select { min-width: 0; padding: 8px 10px; border: 1px solid #c9c4ba; border-radius: 12px; background: #fff }
+input[type=number] { width: 105px; font-variant-numeric: tabular-nums }
+input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
+.app { display: grid; grid-template-columns: 252px minmax(0,1fr); gap: 18px; max-width: 1600px; margin: 0 auto; padding: 18px; min-height: 100vh }
+.side,.box,.card,.tabs { background: var(--paper); border: 1px solid var(--line); border-radius: 23px }
+.side { padding: 24px 16px 16px; display: flex; flex-direction: column; align-self: start; min-height: calc(100vh - 36px) }
+.brand { display: flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 900; letter-spacing: -.6px }
+.brand-mark { width: 34px; height: 24px; border-radius: 55% 55% 44% 40%; background: radial-gradient(ellipse at 40% 47%,white 0 6%,transparent 8%),radial-gradient(ellipse at 62% 47%,white 0 6%,transparent 8%),var(--ink); transform: rotate(-7deg) }
+.subtitle,.hint,.muted,.sub,.game-meta,.stat label { color: var(--muted) }
+.subtitle { margin: 4px 0 32px 44px; font-size: 11px; letter-spacing: .7px }
+.sidehead,.section,.selectrow,.toolbar,.row,.tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.sidehead,.section { justify-content: space-between; margin-bottom: 12px }
+.sidehead span,.section h2 { font-size: 16px; font-weight: 800; margin: 0 }
+.sidehead button { font-size: 12px; padding: 6px 12px }
+.game { display: block; text-align: left; width: 100%; margin: 7px 0; border-radius: 15px; padding: 11px 14px }
+.game.active { background: #fff0b6; border-color: #d8bd68 }
+.game-name { display: block; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.game-meta,.hint { font-size: 12px }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #8c8578; display: inline-block; margin-right: 6px }
+.dot.on { background: #25714f }
+.contact { margin-top: auto; padding-top: 30px }
+.contact-inner { position: relative; overflow: hidden; isolation: isolate; border-radius: 17px; background: #e5f0e2 }
+.contact-heading { position: relative; isolation: isolate; display: grid; align-content: center; gap: 5px; min-height: 97px; padding: 12px 102px 10px 13px; background: radial-gradient(ellipse at 90% 10%, #cce4cf, transparent 75%) }
+.contact a { display: block; width: fit-content; color: #345b49; text-underline-offset: 3px }
+.mail-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: space-between; margin: 0 12px; border-top: 1px solid #cddfcc; padding: 8px 0 10px }
+.mail-row span { font-size: 13px; user-select: all }
+.mail-row button { font-size: 12px; padding: 3px 9px }
+.main { min-width: 0; padding-bottom: 20px }
+.top,.welcome { position: relative; isolation: isolate; overflow: hidden; background: var(--sky); border-radius: 26px }
+.top { min-height: 145px; padding: 26px 155px 24px 27px; display: flex; align-items: start; justify-content: space-between; gap: 14px }
+.title,.welcome h2 { font-size: clamp(25px,3vw,38px); letter-spacing: -1px; line-height: 1.2; margin: 4px 0 8px; overflow-wrap: anywhere }
+.sub { margin: 0; overflow-wrap: anywhere; color: #3e5862; font-size: 12px }
+.status { white-space: nowrap; font-size: 12px; background: #fff9; border-radius: 18px; padding: 5px 10px }
+.status.on { color: #195937; background: #e6faea }
+.pals { position: absolute; right: 13px; bottom: -13px; width: 128px; height: 110px; pointer-events: none; z-index: -1 }
+.pals i { position: absolute; bottom: 0; width: 78px; height: 90px; border-radius: 55% 52% 30% 38%; background: var(--yellow); transform: rotate(-12deg) }
+.pals i+i { right: 0; bottom: -7px; width: 72px; height: 73px; background: #fff9ed; transform: rotate(10deg) }
+.pals i::after { content: ""; position: absolute; top: 34%; left: 34%; width: 5px; height: 9px; background: var(--ink); border-radius: 50%; box-shadow: 13px 0 var(--ink) }
+.welcome { padding: 52px 195px 52px 32px }
+.welcome p { margin-bottom: 16px }
+.toolbar { margin: 14px 0 }
+.tabs { padding: 6px; gap: 4px; margin: 15px 0 }
+.tabs button { background: transparent; border: 0; font-weight: 650 }
+.tabs button:hover { background: #eeeae2 }
+.grid,.statgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(245px,100%),1fr)); gap: 12px }
+.card,.box { min-width: 0; padding: 18px }
+.box h3 { margin: 0 0 14px; font-size: 16px }
+.switchcard,.stat,.entry { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.switchcard { position: relative; overflow: hidden; padding-left: 22px; min-height: 88px }
+.switchcard::before { content: ""; position: absolute; left: 0; width: 6px; top: 22px; bottom: 22px; border-radius: 0 6px 6px 0; background: var(--yellow) }
+.switchcard:nth-child(4n+2)::before { background: var(--pink) }
+.switchcard:nth-child(4n+3)::before { background: var(--mint) }
+.switchcard:nth-child(4n)::before { background: var(--sky) }
+.switchcard p { margin: 4px 0 0; color: var(--muted); font-size: 12px }
+.toggle { width: 43px; height: 25px; flex: 0 0 auto; border: 1px solid #aca99d; background: #dedbd2; padding: 2px }
+.toggle::after { content: ""; display: block; width: 19px; height: 19px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px #0003 }
+.toggle.on { background: #60af90; border-color: #47856c }
+.toggle.on::after { transform: translateX(18px) }
+.rates { margin-top: 15px }
+.rate { display: grid; grid-template-columns: 100px minmax(30px,1fr) 72px 15px; gap: 10px; align-items: center; margin: 12px 0 }
+.rate input[type=number] { width: 100% }
+.empty,.notice,.stat,.entry { background: var(--paper); border-radius: 15px; padding: 12px 14px }
+.empty { text-align: center; color: var(--muted); border: 1px dashed #c9c1b4; padding: 28px 14px }
+.notice { background: #fff1c5; color: #654f23; margin-bottom: 12px }
+.list { display: grid; gap: 7px }
+.entry,.stat { background: #f7f4ee; flex-wrap: wrap }
+.entry .name { min-width: 0; overflow-wrap: anywhere }
+.entry small { color: var(--muted); margin-right: 8px }
+.entry .actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap }
+.entry button { padding: 5px 10px }
+.search { width: min(450px,100%); margin-bottom: 14px }
+.selectrow { margin-bottom: 14px }
+.toast { position: fixed; right: 20px; bottom: 18px; background: var(--ink); color: #fff; padding: 11px 17px; border-radius: 16px; max-width: min(440px,90vw); z-index: 10 }
+.toast.error { background: #803b48 }
+@media(max-width: 820px) {
+  .app { grid-template-columns: minmax(0,1fr); padding: 10px; gap: 12px }
+  .side { min-height: auto; padding: 16px }
+  .subtitle { margin-bottom: 12px }
+  .contact { padding-top: 12px }
+  .contact-heading { min-height: 81px }
+  .contact-heading::after { background-size: 86px auto }
+  .top { padding: 18px 90px 18px 17px; flex-direction: column; gap: 6px }
+  .pals { transform: scale(.7); transform-origin: bottom right; right: 3px }
+  .welcome { padding: 24px 110px 24px 18px }
+  .welcome::after { width: 104px; right: 3px }
+  .rate { grid-template-columns: 85px minmax(28px,1fr) 66px 12px; gap: 5px }
+}
+</style>
+</head>
+<body>
+<div class="app"><aside class="side"><div class="brand"><span class="brand-mark" aria-hidden="true"></span>AGY RPG 修改器</div><p class="subtitle">MV / MZ · 本机实时连接</p><div class="sidehead"><span>游戏库</span><button id="addGame" class="primary">＋ 添加游戏</button></div><div id="games"></div></aside><main class="main"><div id="content"></div></main></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<template id="authorInfo">
+  <footer class="contact"><div class="contact-inner">
+    <div class="contact-heading"><strong>作者 · 老槐树</strong>
+    <a id="feedbackMail" href="mailto:2196618702@qq.com">反馈兼容问题 ↗</a></div>
+    <div class="mail-row"><span id="emailAddress">2196618702@qq.com</span><button id="copyEmail" type="button" aria-label="复制邮箱">复制</button></div>
+  </div></footer>
+</template>
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  $('.side').append($('#authorInfo').content.cloneNode(true));
+  const pals = '<span class="pals" aria-hidden="true"><i></i><i></i></span>';
+  $('#copyEmail').onclick = async () => {
+    const address = $('#emailAddress');
+    try {
+      await navigator.clipboard.writeText(address.textContent);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(address);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      if (!document.execCommand('copy')) {
+        note('已选中邮箱，请按 Ctrl+C 复制。', true);
+        return;
+      }
+      selection.removeAllRanges();
+    }
+    note('邮箱已复制');
+  };
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let games = [], selected = localStorage.getItem('agySelected') || '', tab = 'quick', state = null, settings = null, actorId = 0, search = '', kind = 'item', toastTimer, editTimer;
+  const toggles = [
+    ['allAttack','全体攻击','我方攻击和伤害技能作用于全体敌人'],['oneHit','一击必杀','我方伤害技能直接击败敌人'],
+    ['invincible','无敌锁血','队员生命值持续保持满值'],['noclip','穿墙','忽略地图通行限制'],
+    ['noEncounter','不遇敌','阻止地图随机遇敌'],['fastText','对话瞬显 + 空格快进','文字即时显示，按住空格快速继续'],
+    ['fastAnimation','战斗动画加速','战斗动画约三倍速'],['shopStep99','商店 ±99 步进','购买数量每次增减 99']
+  ];
+  const rateNames = [['moveRate','跑图速度倍率'],['expRate','经验倍率'],['goldRate','金币倍率']];
+  const statNames = [['level','等级'],['exp','当前经验'],['hp','生命 HP'],['mp','魔法 MP'],['tp','怒气 TP'],['param0','最大生命'],['param1','最大魔法'],['param2','攻击'],['param3','防御'],['param4','魔攻'],['param5','魔防'],['param6','敏捷'],['param7','幸运']];
+  async function api(url, method='GET', data) {
+    const response = await fetch(url, { method, headers: {'X-AGY-Session':'__AGY_PAGE_SESSION__',...(data ? {'Content-Type':'application/json'} : {})}, body: data ? JSON.stringify(data) : undefined });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || '请求失败');
+    return result;
+  }
+  function note(message, error=false) {
+    const el = $('#toast'); el.textContent = message; el.className = 'toast'+(error?' error':''); el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 4200);
+  }
+  async function loadGames() {
+    games = (await api('/api/games')).games;
+    if (!games.some(g => g.id === selected)) selected = games[0]?.id || '';
+    renderGames();
+    await loadState();
+  }
+  async function loadState() {
+    if (!selected) { state = null; settings = null; render(); return; }
+    try {
+      const result = await api(`/api/games/${selected}/state`);
+      if (selected !== result.game.id) return;
+      const sameRecall = tab === 'recall' && recall.connection === result.connection &&
+        state && result.state && JSON.stringify(state.switches) === JSON.stringify(result.state.switches);
+      if (recall.connection !== result.connection) recall = newRecall(result.connection);
+      state = result.state; settings = result.settings;
+      const index = games.findIndex(g => g.id === selected);
+      if (index >= 0) games[index] = result.game;
+      renderGames();
+      if (sameRecall) return;
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && ['INPUT','SELECT'].includes(focused.tagName)) {
+        $('#connection') && ($('#connection').textContent = result.game.connected ? '● 已连接' : '○ 未连接');
+      } else render();
+    } catch (e) { note(e.message, true); }
+  }
+  function renderGames() {
+    const game = selectedGame();
+    const subject = 'AGY 修改器反馈 · ' + (game ? game.name : '游戏兼容问题');
+    const body = ['游戏名称：' + (game ? game.name : ''), '引擎：' + (game ? game.engine : ''),
+      '游戏版本：', '哪项修改没有生效：', '操作步骤和实际结果：'].join('\r\n');
+    $('#feedbackMail').href = 'mailto:2196618702@qq.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    $('#games').innerHTML = games.length ? games.map(g => `<button class="game ${g.id===selected?'active':''}" data-game="${esc(g.id)}"><span class="game-name">${esc(g.name)}</span><span class="game-meta"><i class="dot ${g.connected?'on':''}"></i>${esc(g.engine)} · ${g.connected?'已连接':g.installed?'已挂载':'未挂载'}</span></button>`).join('') : '<div class="empty">还没有游戏。点击上方添加。</div>';
+  }
+  function selectedGame() { return games.find(g => g.id === selected); }
+  function render() {
+    const g = selectedGame();
+    if (!g) {
+      $('#content').innerHTML = '<div class="welcome"><h2>添加你的第一款游戏</h2><p>选择 RPG Maker MV 或 MZ 游戏的根目录。</p><button type="button" class="primary" id="firstGame">＋ 添加游戏</button></div>';
+      $('#firstGame').onclick = () => $('#addGame').click();
+      return;
+    }
+    $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div><span id="connection" class="status ${g.connected?'on':''}">${g.connected?'● 已连接':'○ 未连接'}</span>${pals}</div>
+      <div class="toolbar"><button data-action="mount" class="primary">挂载桥接</button><button data-action="unmount">卸载还原</button><button data-action="launch">启动游戏</button><button data-action="remove" class="danger">移出列表</button></div>
+      ${!g.installed?'<div class="notice">尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。</div>':!g.connected?'<div class="notice">等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。</div>':''}
+      <nav class="tabs">${[['quick','快捷开关'],['actors','角色 & 金币'],['items','物品 / 装备'],['variables','变量 & 开关'],['recall','回想解锁'],['maps','地图']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</nav><div id="panel">${renderPanel()}</div>`;
+  }
+  function newRecall(connection) {
+    return { connection, chosen: new Set(), before: null, changed: new Set(), applied: [] };
+  }
+  let recall = newRecall(null);
+  const galleryName = /回想|回忆|回憶|鉴赏|鑑賞|ギャラリー|アルバム|recollection|gallery|(?:^|[^a-z])cg(?:[^a-z]|$)/i;
+
+  function recallRows() {
+    const query = search.trim().toLowerCase();
+    return state.switches.filter(row => query
+      ? row.name.toLowerCase().includes(query) || String(row.id) === query.replace(/^#/, '')
+      : galleryName.test(row.name) || recall.changed.has(row.id) || recall.chosen.has(row.id));
+  }
+
+  function recallPanel() {
+    const rows = recallRows();
+    const available = rows.filter(row => !row.value);
+    const enabled = new Set(state.switches.filter(row => row.value).map(row => row.id));
+    const remaining = [...recall.chosen].filter(id => !enabled.has(id));
+    const confirmed = recall.applied.filter(id => enabled.has(id)).length;
+    return `<section class="box"><h3>回想解锁</h3>
+      <p>先另存到新档。核对名称和编号，只勾选用于解锁回想的开关；“回想播放中”“离开回想室”等也可能命中。</p>
+      <div class="row"><button data-recall="baseline">记录当前状态</button>
+      <button data-recall="compare" ${recall.before ? '' : 'disabled'}>对比变化</button></div>
+      <p class="hint">${recall.before ? '已记录。正常解锁一段回想，等游戏状态刷新后点击“对比变化”。' : '开关没有名称时，可对比正常解锁一段回想前后的变化，查找线索。'}</p>
+      <input class="search" id="search" aria-label="查找回想开关" placeholder="输入名称或 #编号查找其他开关" value="${esc(search)}">
+      <div class="section"><strong>当前显示 ${rows.length} 项</strong><div class="row">
+      <button data-recall="select" ${available.length ? '' : 'disabled'}>勾选当前未开启项</button>
+      <button data-recall="clear" ${recall.chosen.size ? '' : 'disabled'}>清空选择</button>
+      <button class="primary" data-recall="apply" ${remaining.length ? '' : 'disabled'}>开启所选（${remaining.length}）</button></div></div>
+      ${recall.applied.length ? '<p role="status">游戏已回报开启 ' + confirmed + ' / ' + recall.applied.length + ' 项。请重新进入回想室查看实际解锁结果。</p>' : ''}
+      <div class="list">${rows.map(row => `<label class="entry">
+        <span><input type="checkbox" data-recall-id="${row.id}" ${recall.chosen.has(row.id) ? 'checked' : ''} ${row.value ? 'disabled' : ''}>
+        #${row.id}　${esc(row.name)}</span>
+        <small>${recall.changed.has(row.id) ? '对比时由 OFF 变为 ON' : galleryName.test(row.name) ? '名称匹配' : '手动查找'} · ${row.value ? 'ON' : 'OFF'}</small></label>`).join('') ||
+        '<p class="empty">未找到匹配开关。可以搜索已知编号，或用上方的状态对比查找。</p>'}</div>
+      <p class="hint">这里仅写入当前游戏的开关。用变量判断解锁的游戏，可到“变量 &amp; 开关”核对已知条件；独立鉴赏存档需要按游戏适配。</p>
+      </section>`;
+  }
+
+  async function recallAction(action) {
+    if (!state || !recall.connection) return;
+    const switches = state.switches;
+    if (action === 'baseline') {
+      recall.before = new Set(switches.filter(row => !row.value).map(row => row.id));
+      recall.changed.clear();
+      note('已记录当前开关状态');
+    } else if (action === 'compare' && recall.before) {
+      recall.changed = new Set(switches.filter(row => row.value && recall.before.has(row.id)).map(row => row.id));
+      search = '';
+      note('发现 ' + recall.changed.size + ' 个由 OFF 变为 ON 的开关');
+    } else if (action === 'select') {
+      recallRows().filter(row => !row.value).forEach(row => recall.chosen.add(row.id));
+    } else if (action === 'clear') {
+      recall.chosen.clear();
+    } else if (action === 'apply') {
+      const ids = switches.filter(row => !row.value && recall.chosen.has(row.id)).map(row => row.id);
+      if (!ids.length || !confirm('将为「' + selectedGame().name + '」开启所选的 ' + ids.length + ' 个开关。已另存并核对编号？')) return;
+      const current = recall;
+      try {
+        await api('/api/games/' + selected + '/recollection', 'POST', { ids, connection: current.connection });
+        if (current !== recall) return;
+        recall.applied = ids;
+        recall.chosen.clear();
+        note('请求已提交，等待游戏回报开关状态。');
+      } catch (error) { note(error.message, true); }
+    }
+    render();
+  }
+
+  function renderPanel() {
+    if (!settings) return '';
+    if (tab === 'quick') return `<div class="grid">${toggles.map(([key,label,tip])=>`<div class="card switchcard"><div><strong>${label}</strong><p>${tip}</p></div><button class="toggle ${settings[key]?'on':''}" data-toggle="${key}" aria-pressed="${!!settings[key]}" aria-label="切换${label}"></button></div>`).join('')}</div><div class="box rates"><h3>倍率</h3>${rateNames.map(([key,label])=>`<div class="rate"><label for="${key}">${label}</label><input id="${key}" type="range" min="0.1" max="10" step="0.1" value="${Math.min(10,Number(settings[key]))}" data-rate="${key}"><input type="number" min="0.1" max="100" step="0.1" value="${Number(settings[key])}" data-rate-number="${key}" title="可输入 0.1 到 100"><span>×</span></div>`).join('')}</div>`;
+    if (!state) return '<div class="empty">游戏连接后显示实时数据。</div>';
+    if (tab === 'recall') return recallPanel();
+    if (tab === 'actors') {
+      const actor = state.actors.find(a => a.id === actorId) || state.actors[0];
+      if (actor) actorId = actor.id;
+      return `<div class="box"><div class="section"><h2>金币</h2><div class="row"><input type="number" id="gold" value="${state.gold}" min="0" step="1"><button data-set="gold" class="primary">写入</button></div></div><div class="section"><h2>队伍</h2><button data-command="heal" class="primary">全队满血满蓝</button></div><div class="selectrow"><label>角色</label><select id="actorSelect">${state.actors.map(a=>`<option value="${a.id}" ${a.id===actorId?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>${actor?`<div class="statgrid">${statNames.map(([field,label])=>{const val=field.startsWith('param')?actor.params[Number(field.slice(5))]:actor[field];return `<div class="stat"><label>${label}</label><input type="number" step="1" value="${val}" data-stat="${field}" data-actor="${actor.id}"></div>`}).join('')}</div>`:'<p class="muted">当前队伍没有角色。</p>'}</div>`;
+    }
+    if (tab === 'items') {
+      const data = kind==='item'?state.items:kind==='weapon'?state.weapons:state.armors;
+      const filtered = data.filter(x => `${x.id} ${x.name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).slice(0,300);
+      return `<div class="section"><h2>物品 / 武器 / 防具</h2><select id="kind"><option value="item" ${kind==='item'?'selected':''}>物品</option><option value="weapon" ${kind==='weapon'?'selected':''}>武器</option><option value="armor" ${kind==='armor'?'selected':''}>防具</option></select></div><input class="search" id="search" placeholder="搜索名称或 ID，支持中文 / 日文" value="${esc(search)}"><div class="list">${filtered.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><div class="actions"><input type="number" min="0" max="9999" step="1" value="${state.inventory[kind][x.id]||0}" data-item-set="${x.id}" title="输入目标数量后按回车"><button data-add="${x.id}" data-amount="1">+1</button><button data-add="${x.id}" data-amount="10">+10</button><button data-add="${x.id}" data-amount="99">+99</button><button data-add="${x.id}" data-amount="999">+999</button></div></div>`).join('')||'<div class="empty">没有匹配结果。</div>'}</div>${data.length>300?'<p class="hint">最多显示 300 条；输入名称可继续筛选。</p>':''}`;
+    }
+    if (tab === 'variables') {
+      const query = search.toLocaleLowerCase();
+      const vars = state.variables.filter(x=>`${x.id} ${x.name}`.toLocaleLowerCase().includes(query)).slice(0,200);
+      const switches = state.switches.filter(x=>`${x.id} ${x.name}`.toLocaleLowerCase().includes(query)).slice(0,200);
+      return `<div class="section"><h2>变量 & 开关搜索器</h2><button data-command="switchAll" data-value="true">全部开关设为 ON</button></div><input class="search" id="search" placeholder="搜索名称或 ID，支持中文 / 日文" value="${esc(search)}"><div class="grid"><div class="box"><h3>变量 (${state.variables.length})</h3><div class="list">${vars.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><div class="actions"><input type="number" step="any" value="${typeof x.value==='number'?x.value:0}" data-var="${x.id}" title="输入数值后按回车"><button data-lock="${x.id}" class="${settings.locks && settings.locks[x.id]!==undefined?'primary':''}">${settings.locks && settings.locks[x.id]!==undefined?'已锁定':'锁定'}</button></div></div>`).join('')||'<p class="muted">没有匹配变量。</p>'}</div></div><div class="box"><h3>开关 (${state.switches.length})</h3><div class="list">${switches.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><button data-switch="${x.id}" data-value="${!x.value}" class="${x.value?'primary':''}">${x.value?'ON':'OFF'}</button></div>`).join('')||'<p class="muted">没有匹配开关。</p>'}</div></div></div>`;
+    }
+    if (tab === 'maps') return `<div class="box"><h3>地图列表 (${state.maps.length})</h3><div class="list">${state.maps.map(m=>`<div class="entry"><span class="name"><small>#${m.id}</small>${esc(m.name)} ${m.id===state.mapId?'· 当前地图':''}</span></div>`).join('')}</div></div>`;
+    return '';
+  }
+  async function postAction(action) {
+    try {
+      await api(`/api/games/${selected}/${action}`,'POST');
+      if (action==='remove') selected = '';
+      note({mount:'桥接已挂载。',unmount:'已从备份还原。',launch:'游戏已启动。',remove:'已移出游戏库。'}[action]);
+      await loadGames();
+    } catch (e) { note(e.message,true); }
+  }
+  async function command(value) {
+    try { await api(`/api/games/${selected}/command`,'POST',value); setTimeout(loadState,350); }
+    catch (e) { note(e.message,true); }
+  }
+  async function saveSettings() {
+    try { const result=await api(`/api/games/${selected}/settings`,'POST',settings); settings=result.settings; }
+    catch(e){note(e.message,true);}
+  }
+  $('#addGame').onclick = async () => {
+    const add = $('#addGame');
+    if (add.disabled) return;
+    add.disabled = true;
+    add.textContent = '正在选择…';
+    try {
+      const picked = await api('/api/pick-folder','POST');
+      if (!picked.path) return;
+      const result = await api('/api/games','POST',{path:picked.path});
+      selected = result.game.id; localStorage.setItem('agySelected',selected); tab='quick'; search='';
+      await loadGames(); note('游戏已添加。');
+    } catch (e) { note(e.message,true); }
+    finally { add.disabled = false; add.textContent = '＋ 添加游戏'; }
+  };
+  $('#games').onclick = e => { const target=e.target.closest('[data-game]'); if(!target)return;selected=target.dataset.game;state=null;settings=null;recall=newRecall(null);render();localStorage.setItem('agySelected',selected);tab='quick';search='';loadState(); };
+  $('#content').onclick = e => {
+    const t=e.target.closest('button'); if(!t)return;
+    if(t.dataset.recall){recallAction(t.dataset.recall);return;}
+    if(t.dataset.tab){tab=t.dataset.tab;search='';render();return;}
+    if(t.dataset.action){postAction(t.dataset.action);return;}
+    if(t.dataset.toggle){settings[t.dataset.toggle]=!settings[t.dataset.toggle];saveSettings();render();return;}
+    if(t.dataset.set==='gold'){command({type:'gold',value:Number($('#gold').value)});return;}
+    if(t.dataset.command==='heal'){command({type:'heal'});return;}
+    if(t.dataset.command==='switchAll'){command({type:'switchAll',value:true});return;}
+    if(t.dataset.add){command({type:'item',kind,id:Number(t.dataset.add),amount:Number(t.dataset.amount)});return;}
+    if(t.dataset.switch){command({type:'switch',id:Number(t.dataset.switch),value:t.dataset.value==='true'});return;}
+    if(t.dataset.lock){const id=t.dataset.lock;settings.locks ||= {};if(settings.locks[id]!==undefined)delete settings.locks[id];else settings.locks[id]=Number(document.querySelector(`[data-var="${id}"]`).value);saveSettings();render();}
+  };
+  function sendNumber(t) {
+    if (t.value === '' || !Number.isFinite(Number(t.value))) return;
+    if (t.id==='gold') command({type:'gold',value:Number(t.value)});
+    else if(t.dataset.stat) command({type:'actor',id:Number(t.dataset.actor),field:t.dataset.stat,value:Number(t.value)});
+    else if(t.dataset.itemSet) command({type:'item',kind,id:Number(t.dataset.itemSet),mode:'set',amount:Number(t.value)});
+    else if(t.dataset.var){const id=t.dataset.var;const value=Number(t.value);if(settings.locks && settings.locks[id]!==undefined){settings.locks[id]=value;saveSettings();}command({type:'variable',id:Number(id),value});}
+    else if(t.dataset.rateNumber){const value=Number(t.value);if(value<0.1||value>100)return;settings[t.dataset.rateNumber]=value;const slider=document.querySelector(`[data-rate="${t.dataset.rateNumber}"]`);if(slider)slider.value=Math.min(10,value);saveSettings();}
+  }
+  $('#content').onchange = e => {
+    const t=e.target;
+    if(t.dataset.recallId){const id=Number(t.dataset.recallId);if(t.checked)recall.chosen.add(id);else recall.chosen.delete(id);render();return;}
+    if(t.id==='actorSelect'){actorId=Number(t.value);render();return;}
+    if(t.id==='kind'){kind=t.value;search='';render();return;}
+    clearTimeout(t._agyTimer);
+    sendNumber(t);
+  };
+  $('#content').oninput = e => {
+    const t=e.target;
+    if(t.id==='search'){
+      search=t.value;
+      const start=t.selectionStart;
+      $('#panel').innerHTML=renderPanel();
+      const input=$('#search');input.focus();input.setSelectionRange(start,start);return;
+    }
+    if(t.dataset.rate){settings[t.dataset.rate]=Number(t.value);const number=document.querySelector(`[data-rate-number="${t.dataset.rate}"]`);if(number)number.value=t.value;clearTimeout(editTimer);editTimer=setTimeout(saveSettings,150);return;}
+    if(t.type==='number'){clearTimeout(t._agyTimer);t._agyTimer=setTimeout(()=>sendNumber(t),280);}
+  };
+  loadGames().catch(e=>note(e.message,true));
+  setInterval(() => { if(selected)loadState(); }, 1100);
+  setInterval(() => { api('/api/games').then(r=>{games=r.games;renderGames();}).catch(()=>{}); }, 4000);
+})();
+</script>
+</body>
+</html>

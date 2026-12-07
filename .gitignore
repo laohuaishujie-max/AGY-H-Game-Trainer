@@ -1,0 +1,6 @@
+/games.json
+/config/
+/dist/
+*.agylic
+*.pem
+*.bak
