@@ -51,6 +51,13 @@ const { server } = require('../server.js');
     fs.writeFileSync(path.join(mz,'data','System.json'),JSON.stringify({gameTitle:'MZ 游戏'}));
     r = await call('/api/games','POST',{path:mz}); assert.equal(r.data.game.engine,'MZ');
     const mzId=r.data.game.id;
+    if (process.platform === 'win32') {
+      // A harmless Windows executable stands in for the game's renamed launcher.
+      fs.copyFileSync(process.env.ComSpec, path.join(mz,'星灯物语.exe'));
+      fs.writeFileSync(path.join(mz,'notification_helper.exe'),'must never launch');
+      r = await call(`/api/games/${mzId}/launch`,'POST');
+      assert.equal(r.status,200,JSON.stringify(r.data));
+    }
     r = await call(`/api/games/${mzId}/mount`,'POST'); assert.equal(r.status,200);
     assert.ok(fs.existsSync(path.join(mz,'js','plugins','AGY_TrainerBridge.js')));
     r = await call(`/api/games/${mzId}/unmount`,'POST'); assert.equal(r.status,200);

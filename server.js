@@ -119,15 +119,26 @@ function unmount(game) {
   sessions.delete(game.id);
   queues.delete(game.id);
 }
-function launch(game) {
+function gameExecutable(root) {
+  const helpers = new Set(['notification_helper.exe', 'crashpad_handler.exe', 'nacl_helper.exe']);
+  const files = fs.readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isFile() && /\.exe$/i.test(entry.name))
+    .map(entry => entry.name);
+  const standard = files.find(name => name.toLowerCase() === 'game.exe');
+  if (standard) return standard;
+  const candidates = files.filter(name => !helpers.has(name.toLowerCase()));
+  const named = candidates.filter(name => name.toLowerCase() !== 'nw.exe');
+  if (named.length === 1) return named[0];
+  if (candidates.length === 1) return candidates[0];
+  throw new Error('无法确定游戏主程序。请从游戏目录手动启动游戏，挂载完成后仍可连接修改器。');
+}
+async function launch(game) {
   const root = gameFiles(game.dir).root;
-  let exe = path.join(root, 'Game.exe');
-  if (!fs.existsSync(exe)) {
-    const candidates = fs.readdirSync(root).filter(n => n.toLowerCase().endsWith('.exe') && n.toLowerCase() !== 'nw.exe');
-    if (candidates.length !== 1) throw new Error('找不到 Game.exe，且无法确定唯一可启动的 EXE。');
-    exe = path.join(root, candidates[0]);
-  }
-  const child = spawn(exe, [], { cwd: root, detached: true, stdio: 'ignore' });
+  const child = spawn(path.join(root, gameExecutable(root)), [], { cwd: root, detached: true, stdio: 'ignore' });
+  await new Promise((resolve, reject) => {
+    child.once('spawn', resolve);
+    child.once('error', reject);
+  });
   child.unref();
 }
 let pendingPicker = null;
@@ -286,7 +297,7 @@ async function handler(req, res) {
       }
       if (action === 'mount') { mount(game); return send(res, 200, { ok: true }); }
       if (action === 'unmount') { unmount(game); return send(res, 200, { ok: true }); }
-      if (action === 'launch') { launch(game); return send(res, 200, { ok: true }); }
+      if (action === 'launch') { await launch(game); return send(res, 200, { ok: true }); }
       if (action === 'remove') {
         if (installed(game)) unmount(game);
         games = games.filter(g => g.id !== game.id);

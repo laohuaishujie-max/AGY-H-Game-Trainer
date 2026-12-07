@@ -22,7 +22,7 @@ try {
       [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Resolve-Path $files[$name]).Path,$name)
     }
   } finally { $zip.Dispose() }
-  $exe = Join-Path $dist 'AGY-RPG-Trainer-Community-1.2.0.exe'
+  $exe = Join-Path $dist 'AGY-RPG-Trainer-Community-1.2.1.exe'
   & $csc /nologo /target:winexe /platform:x64 /codepage:65001 /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "/resource:$payload,payload" "/out:$exe" (Join-Path $PSScriptRoot 'windows/Standalone.cs')
   if ($LASTEXITCODE) { throw 'Packaging failed.' }
   Write-Output $exe
