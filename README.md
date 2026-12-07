@@ -32,3 +32,7 @@ node tests/bridge-test.js
 在 Windows 上用 Node.js 24.16.0 x64 和 .NET Framework 的 C# 编译器运行 `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1`，成品在 dist 目录。打包会附上该 Node.js 版本的第三方许可证。
 
 作者：老槐树 · 兼容问题反馈：2196618702@qq.com。反馈时请附游戏名、引擎、游戏版本及未生效的功能。
+
+## 许可证
+
+本项目源码采用 GNU General Public License v3.0 only（GPL-3.0-only），详见 [LICENSE](LICENSE)。Windows 运行包内的 Node.js 及其依赖采用各自的许可证，详见 windows/Node-LICENSE.rtf。

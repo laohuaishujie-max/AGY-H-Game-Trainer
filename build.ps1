@@ -17,7 +17,7 @@ try {
   try {
     $files = [ordered]@{'node.exe'=$runtime; 'Node-LICENSE.rtf'='windows/Node-LICENSE.rtf'; 'AGYTrainer.exe'=$launcher}
     foreach ($name in @('server.js','public/index.html','bridge/AGY_TrainerBridge.js')) { $files[$name]=$name }
-    if (Test-Path -LiteralPath 'LICENSE') { $files['LICENSE']='LICENSE' }
+    $files['LICENSE']='LICENSE'
     foreach ($name in $files.Keys) {
       [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Resolve-Path $files[$name]).Path,$name)
     }
@@ -33,5 +33,6 @@ try {
   }
   [IO.Directory]::Delete($tmp)
 }
+
 
 
