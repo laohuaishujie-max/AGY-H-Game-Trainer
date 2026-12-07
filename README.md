@@ -36,3 +36,11 @@ node tests/bridge-test.js
 ## 许可证
 
 本项目源码采用 GNU General Public License v3.0 only（GPL-3.0-only），详见 [LICENSE](LICENSE)。Windows 运行包内的 Node.js 及其依赖采用各自的许可证，详见 windows/Node-LICENSE.rtf。
+
+## 自愿赞助
+
+社区版免费使用。如果工具帮到了你，欢迎自愿赞助作者老槐树。
+
+| 微信支付 | 支付宝 |
+| --- | --- |
+| <img src="docs/wechat.png" width="240" alt="微信赞助收款码"> | <img src="docs/alipay.jpg" width="240" alt="支付宝赞助收款码"> |
