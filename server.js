@@ -38,13 +38,17 @@ function writeJson(file, value) {
 function configFile(id) { return path.join(CONFIG_DIR, `${id}.json`); }
 function settingsFor(id) { return { ...defaults, ...readJson(configFile(id), {}) }; }
 function gameById(id) { return games.find(g => g.id === id); }
+function displayGameName(title, root) {
+  const name = typeof title === 'string' ? title.trim() : '';
+  return name && !/^\{SYS\d+\}$/i.test(name) ? name : path.basename(root);
+}
 function gameFiles(dir) {
   const root = path.resolve(dir);
   for (const [engine, sub] of [['MZ', 'js'], ['MV', path.join('www', 'js')]]) {
     const js = path.join(root, sub);
     if (fs.existsSync(path.join(js, 'plugins.js'))) {
       const system = readJson(path.join(path.dirname(js), 'data', 'System.json'), {});
-      return { root, engine, js, name: system.gameTitle || path.basename(root) };
+      return { root, engine, js, name: displayGameName(system.gameTitle, root) };
     }
   }
   throw new Error('所选目录不是 RPG Maker MV/MZ 游戏根目录（未找到 js/plugins.js 或 www/js/plugins.js）。');
@@ -55,7 +59,7 @@ function installed(game) {
 }
 function publicGame(game) {
   const s = sessions.get(game.id);
-  return { ...game, installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
+  return { ...game, name: displayGameName(game.name, game.dir), installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
 }
 function enqueue(id, command) {
   const list = queues.get(id) || [];
