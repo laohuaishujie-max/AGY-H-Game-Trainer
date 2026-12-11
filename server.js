@@ -42,8 +42,21 @@ function displayGameName(title, root) {
   const name = typeof title === 'string' ? title.trim() : '';
   return name && !/^\{SYS\d+\}$/i.test(name) ? name : path.basename(root);
 }
-function gameFiles(dir) {
+function gameFiles(dir, detectNested = false) {
   const root = path.resolve(dir);
+  const roots = detectNested && path.basename(root).toLowerCase() === 'www' ? [path.dirname(root),root] : [root];
+  const direct = roots.map(findGameRoot).find(Boolean);
+  if (direct) return direct;
+  if (detectNested && fs.existsSync(root) && fs.statSync(root).isDirectory()) {
+    const matches = fs.readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => findGameRoot(path.join(root, entry.name))).filter(Boolean);
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) throw new Error('此目录下有多个游戏，请选择要添加的游戏文件夹。');
+  }
+  throw new Error('未找到 RPG Maker MV/MZ 游戏。请选择包含 Game.exe 的游戏文件夹。');
+}
+function findGameRoot(root) {
   for (const [engine, sub] of [['MZ', 'js'], ['MV', path.join('www', 'js')]]) {
     const js = path.join(root, sub);
     if (fs.existsSync(path.join(js, 'plugins.js'))) {
@@ -51,7 +64,6 @@ function gameFiles(dir) {
       return { root, engine, js, name: displayGameName(system.gameTitle, root) };
     }
   }
-  throw new Error('所选目录不是 RPG Maker MV/MZ 游戏根目录（未找到 js/plugins.js 或 www/js/plugins.js）。');
 }
 function installed(game) {
   try { return fs.readFileSync(path.join(gameFiles(game.dir).js, 'plugins.js'), 'utf8').includes('AGY_TrainerBridge'); }
@@ -270,7 +282,7 @@ async function handler(req, res) {
     if (req.method === 'POST' && url.pathname === '/api/games') {
       const input = await bodyJson(req);
       if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('请选择游戏目录。');
-      const found = gameFiles(input.path.trim());
+      const found = gameFiles(input.path.trim(), true);
       const existing = games.find(g => g.dir.toLowerCase() === found.root.toLowerCase());
       if (existing) return send(res, 200, { game: publicGame(existing) });
       const game = { id: crypto.randomUUID(), dir: found.root, name: found.name, engine: found.engine };
