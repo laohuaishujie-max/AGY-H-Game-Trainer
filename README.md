@@ -2,6 +2,25 @@
 
 面向 RPG Maker MV / MZ 制作的 18+ 单机游戏（黄油），支持在 Windows 本机实时调整游戏数据。打开即可使用，无需账号、设备码或激活码。游戏目录和每款游戏的设置保存在自己的电脑上。
 
+## 绅士魔盒 AGY Box 2.0 Beta 4 · Windows x64
+
+**[下载安装包](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v2.0.0-beta.4/AGY-Box-2.0-beta4-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v2.0.0-beta.4)
+
+退出旧版后双击安装包，之后从桌面「绅士魔盒」打开。内置 Node.js，需要 Microsoft Edge WebView2 运行时。旧版与新版共用本机游戏库和端口，请勿同时启动。安装包未做数字签名。
+
+- 独立桌面窗口，支持扫描游戏、管理存档、切换中英日韩界面和自定义主页壁纸。部分提示仍为中文。
+- 「问题反馈」自动填写当前游戏、引擎和版本。描述问题后可用 Ctrl+V 粘贴一张截图，检查内容后点击提交，无需注册。也可导出邮件草稿自行发送。
+- 在线提交会把表单和所选图片交给作者的 Cloudflare 服务，保留 30 天。请先遮挡私人信息。网络不可用时请保留草稿。
+- 适用范围见下文。修改存档或解锁回想前请先备份。
+
+### 桌面版源码和构建
+
+进入 [desktop](desktop)，运行 `node tests/selftest.js` 和 `node tests/bridge-test.js`。直接运行 `node server.js` 可在浏览器调试。源码默认连接作者的反馈服务，自建时可用环境变量 `AGY_FEEDBACK_URL` 指向自己的 HTTPS 接收接口。
+
+在 Windows x64 安装 Node.js 24.16.0 x64 和 .NET Framework 4.x。将 [Microsoft.Web.WebView2 1.0.2903.40](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.2903.40) 的 NuGet 包解压到 `desktop/webview`，确保其下直接包含 lib 和 runtimes。在仓库根目录运行 `powershell -NoProfile -File desktop/build.ps1`，安装包生成在 dist 目录。第三方组件遵循各自许可证。
+
+以下为原社区浏览器版的下载、功能说明和构建步骤。
+
 ## [v1.3.0 测试版下载](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v1.3.0)
 
 Windows x64 用户请下载下方 EXE。先退出旧版后台或重启电脑，再双击新版。

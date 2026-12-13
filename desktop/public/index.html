@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>AGY RPG 修改器 · 社区版</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #272622;
+  --muted: #68645b;
+  --line: #e4ded4;
+  --paper: #fffcf7;
+  --yellow: #ffe48b;
+  --mint: #b9dfce;
+  --pink: #f6bac6;
+  --sky: #bcdff2;
+}
+* { box-sizing: border-box }
+body { margin: 0; color: var(--ink); background: #f6f3ed; font: 14px/1.55 Nunito,"Microsoft YaHei UI","Microsoft YaHei",sans-serif }
+button,input,select { font: inherit; color: inherit }
+button,a,input,select { -webkit-tap-highlight-color: transparent }
+button { cursor: pointer; background: var(--paper); border: 1px solid #cfc9bf; border-radius: 22px; padding: 8px 15px }
+button:hover { border-color: #777268; background: #f3efe6 }
+button.primary,.tabs button.active { background: var(--ink); color: white; border-color: var(--ink); font-weight: 700 }
+button.primary:hover,.tabs button.active:hover { background: #454139 }
+button.danger { color: #99404c }
+button:disabled { opacity: .5; cursor: not-allowed }
+:focus-visible { outline: 3px solid #367d9c; outline-offset: 2px }
+input,select { min-width: 0; padding: 8px 10px; border: 1px solid #c9c4ba; border-radius: 12px; background: #fff }
+input[type=number] { width: 105px; font-variant-numeric: tabular-nums }
+input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
+.app { display: grid; grid-template-columns: 252px minmax(0,1fr); gap: 18px; max-width: 1600px; margin: 0 auto; padding: 18px; min-height: 100vh }
+.side,.box,.card,.tabs { background: var(--paper); border: 1px solid var(--line); border-radius: 23px }
+.side { padding: 24px 16px 16px; display: flex; flex-direction: column; align-self: start; min-height: calc(100vh - 36px) }
+.brand { display: flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 900; letter-spacing: -.6px }
+.brand-mark { width: 34px; height: 24px; border-radius: 55% 55% 44% 40%; background: radial-gradient(ellipse at 40% 47%,white 0 6%,transparent 8%),radial-gradient(ellipse at 62% 47%,white 0 6%,transparent 8%),var(--ink); transform: rotate(-7deg) }
+.subtitle,.hint,.muted,.sub,.game-meta,.stat label { color: var(--muted) }
+.subtitle { margin: 4px 0 32px 44px; font-size: 11px; letter-spacing: .7px }
+.sidehead,.section,.selectrow,.toolbar,.row,.tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.sidehead,.section { justify-content: space-between; margin-bottom: 12px }
+.sidehead span,.section h2 { font-size: 16px; font-weight: 800; margin: 0 }
+.sidehead button { font-size: 12px; padding: 6px 12px }
+.game { display: block; text-align: left; width: 100%; margin: 7px 0; border-radius: 15px; padding: 11px 14px }
+.game.active { background: #fff0b6; border-color: #d8bd68 }
+.game-name { display: block; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.game-meta,.hint { font-size: 12px }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #8c8578; display: inline-block; margin-right: 6px }
+.dot.on { background: #25714f }
+.contact { margin-top: auto; padding-top: 30px }
+.contact-inner { position: relative; overflow: hidden; isolation: isolate; border-radius: 17px; background: #e5f0e2 }
+.contact-heading { position: relative; isolation: isolate; display: grid; align-content: center; gap: 5px; min-height: 97px; padding: 12px 102px 10px 13px; background: radial-gradient(ellipse at 90% 10%, #cce4cf, transparent 75%) }
+.contact a { display: block; width: fit-content; color: #345b49; text-underline-offset: 3px }
+.mail-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: space-between; margin: 0 12px; border-top: 1px solid #cddfcc; padding: 8px 0 10px }
+.mail-row span { font-size: 13px; user-select: all }
+.mail-row button { font-size: 12px; padding: 3px 9px }
+.main { min-width: 0; padding-bottom: 20px }
+.top,.welcome { position: relative; isolation: isolate; overflow: hidden; background: var(--sky); border-radius: 26px }
+.top { min-height: 145px; padding: 26px 155px 24px 27px; display: flex; align-items: start; justify-content: space-between; gap: 14px }
+.title,.welcome h2 { font-size: clamp(25px,3vw,38px); letter-spacing: -1px; line-height: 1.2; margin: 4px 0 8px; overflow-wrap: anywhere }
+.sub { margin: 0; overflow-wrap: anywhere; color: #3e5862; font-size: 12px }
+.status { white-space: nowrap; font-size: 12px; background: #fff9; border-radius: 18px; padding: 5px 10px }
+.status.on { color: #195937; background: #e6faea }
+.pals { position: absolute; right: 13px; bottom: -13px; width: 128px; height: 110px; pointer-events: none; z-index: -1 }
+.pals i { position: absolute; bottom: 0; width: 78px; height: 90px; border-radius: 55% 52% 30% 38%; background: var(--yellow); transform: rotate(-12deg) }
+.pals i+i { right: 0; bottom: -7px; width: 72px; height: 73px; background: #fff9ed; transform: rotate(10deg) }
+.pals i::after { content: ""; position: absolute; top: 34%; left: 34%; width: 5px; height: 9px; background: var(--ink); border-radius: 50%; box-shadow: 13px 0 var(--ink) }
+.welcome { padding: 52px 195px 52px 32px }
+.welcome p { margin-bottom: 16px }
+.toolbar { margin: 14px 0 }
+.tabs { padding: 6px; gap: 4px; margin: 15px 0 }
+.tabs button { background: transparent; border: 0; font-weight: 650 }
+.tabs button:hover { background: #eeeae2 }
+.grid,.statgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(245px,100%),1fr)); gap: 12px }
+.card,.box { min-width: 0; padding: 18px }
+.box h3 { margin: 0 0 14px; font-size: 16px }
+.switchcard,.stat,.entry { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.switchcard { position: relative; overflow: hidden; padding-left: 22px; min-height: 88px }
+.switchcard::before { content: ""; position: absolute; left: 0; width: 6px; top: 22px; bottom: 22px; border-radius: 0 6px 6px 0; background: var(--yellow) }
+.switchcard:nth-child(4n+2)::before { background: var(--pink) }
+.switchcard:nth-child(4n+3)::before { background: var(--mint) }
+.switchcard:nth-child(4n)::before { background: var(--sky) }
+.switchcard p { margin: 4px 0 0; color: var(--muted); font-size: 12px }
+.toggle { width: 43px; height: 25px; flex: 0 0 auto; border: 1px solid #aca99d; background: #dedbd2; padding: 2px }
+.toggle::after { content: ""; display: block; width: 19px; height: 19px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px #0003 }
+.toggle.on { background: #60af90; border-color: #47856c }
+.toggle.on::after { transform: translateX(18px) }
+.rates { margin-top: 15px }
+.rate { display: grid; grid-template-columns: 100px minmax(30px,1fr) 72px 15px; gap: 10px; align-items: center; margin: 12px 0 }
+.rate input[type=number] { width: 100% }
+.empty,.notice,.stat,.entry { background: var(--paper); border-radius: 15px; padding: 12px 14px }
+.empty { text-align: center; color: var(--muted); border: 1px dashed #c9c1b4; padding: 28px 14px }
+.notice { background: #fff1c5; color: #654f23; margin-bottom: 12px }
+.list { display: grid; gap: 7px }
+.entry,.stat { background: #f7f4ee; flex-wrap: wrap }
+.entry .name { min-width: 0; overflow-wrap: anywhere }
+.entry small { color: var(--muted); margin-right: 8px }
+.entry .actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap }
+.entry button { padding: 5px 10px }
+.search { width: min(450px,100%); margin-bottom: 14px }
+.selectrow { margin-bottom: 14px }
+.toast { position: fixed; right: 20px; bottom: 18px; background: var(--ink); color: #fff; padding: 11px 17px; border-radius: 16px; max-width: min(440px,90vw); z-index: 10 }
+.toast.error { background: #803b48 }
+@media(max-width: 820px) {
+  .app { grid-template-columns: minmax(0,1fr); padding: 10px; gap: 12px }
+  .side { min-height: auto; padding: 16px }
+  .subtitle { margin-bottom: 12px }
+  .contact { padding-top: 12px }
+  .contact-heading { min-height: 81px }
+  .contact-heading::after { background-size: 86px auto }
+  .top { padding: 18px 90px 18px 17px; flex-direction: column; gap: 6px }
+  .pals { transform: scale(.7); transform-origin: bottom right; right: 3px }
+  .welcome { padding: 24px 110px 24px 18px }
+  .welcome::after { width: 104px; right: 3px }
+  .rate { grid-template-columns: 85px minmax(28px,1fr) 66px 12px; gap: 5px }
+}
+</style>
+<style>
+:root{--paper:#fffef9;--ink:#183c37;--line:#dce5db}
+body{background:#f7f7ef;color:#193e3b}
+.app{padding:0;gap:32px;grid-template-columns:240px minmax(0,1fr)}
+.side{background:#e3efe6;min-height:100vh;border:0;border-radius:0;padding:30px 17px;position:sticky;top:0;max-height:100vh;overflow:auto}
+.main{padding:28px 32px 32px 0}
+.brand-mark{background:url(/logo.png) center/contain no-repeat;width:65px;height:64px;border-radius:0}
+.subtitle{margin:-12px 0 36px 75px;letter-spacing:2px}
+.sidehead{margin-top:20px}.game.active,button.primary,.tabs button.active{background:#21534a;color:white;border-color:#21534a}
+.top,.welcome{background:linear-gradient(90deg,#102f31f5,#143835ce 36%,transparent 74%),url(/banner.png) center center/cover;color:#fff;min-height:235px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:32px 38% 32px 32px}
+.top .sub{color:#fff;overflow-wrap:anywhere;max-width:100%}.top>div{max-width:100%}.status{color:#15413b;background:#fff}.pals{display:none}
+.welcome h2{font-size:31px}.welcome .primary,.top .primary{background:#ffda7b;color:#193e3b;border:none}
+.toolbar{gap:12px}.contact-heading{padding:12px}.game{background:#fffef988}
+.home{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.home h1{font-size:28px;margin:0}.home a,.side a{color:#246254}
+
+[hidden]{display:none!important}
+.app{display:grid;grid-template-columns:clamp(208px,17.22vw,248px) minmax(0,1fr);gap:0;margin:auto;max-width:none;padding:0}
+.side{padding:20px 20px 25px;display:flex;flex-direction:column;gap:0;height:100vh;border:0;background:#e3efe6}
+.brand{font-size:24px;letter-spacing:1px;gap:10px}.brand-mark{width:77px;height:78px;flex:none}.brand b{white-space:nowrap}.brand small{display:block;font:bold 12px Arial;letter-spacing:3px;margin-top:6px}
+.menu{margin-top:42px;display:grid;gap:7px}.menu button{display:flex;align-items:center;text-align:left;gap:17px;background:transparent;color:#193e3b;border:none;border-radius:15px;height:54px;padding:0 20px;font-size:16px;font-weight:600}
+.menu button:hover{background:#cee3d5}.menu button.active{background:#21534a;color:white}.menu i{font:23px "Segoe MDL2 Assets"}.menu hr{border:0;border-top:1px solid #cdded3;margin:14px;width:85%}
+.owner{display:flex;margin-top:auto;gap:12px;align-items:center;padding:25px 12px 0;font-size:14px}.owner img{width:38px;height:38px;object-fit:cover;border-radius:50%}.owner small{display:block;color:#547267}
+.main{padding:22px clamp(28px,3.33vw,48px) 20px}.home{margin-bottom:26px}.home h1{font-size:32px}.home small{font-size:15px;color:#60796f;font-weight:400;margin-left:12px}
+.home button,.hero button,.library button,.dialogActions button{border-radius:14px;font-size:16px;font-weight:600;padding:11px 22px;margin-left:10px;border-color:#bdcec5}
+.hero{height:clamp(300px,25.55vw,368px);background:linear-gradient(90deg,#102f31fa,#123c3ad9 26%,transparent 67%),var(--wall,url(/banner.png)) center/cover;border-radius:26px;padding:0 4%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;color:white}
+.hero small{color:#ffe193;font-size:15px}.hero h2{font-size:clamp(31px,3.2vw,46px);margin:15px 0 7px;line-height:1.25;max-width:57%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hero p{color:#ebf6ed;margin:0 0 32px;font-size:17px}
+.hero button{background:#ffda7b;color:#173d39;border:none;margin:0 10px 0 0;padding:14px 25px}.hero button+button{border:1px solid #ffffff90;background:#ffffff22;color:white}
+.listTitle{display:flex;align-items:center;justify-content:space-between;margin:26px 0 14px}.listTitle h2{font-size:22px;margin:0}.listTitle select{background:transparent;color:#58736e;border:0}
+.library{display:grid;gap:10px}.librow{display:grid;grid-template-columns:56px minmax(110px,2fr) 1fr 1fr auto;gap:18px;align-items:center;background:#fffef9;border:1px solid #e6e6db;border-radius:17px;padding:12px 22px;min-height:82px;cursor:pointer}
+.librow strong{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.librow:hover{border-color:#80a596}.librow small{color:#56706c;font-size:14px}.librow em{background:#e1f2e8;color:#267052;padding:7px 13px;border-radius:22px;font:14px "Microsoft YaHei";justify-self:start}.librow em.off{background:#fff0d0;color:#896229}.library button{font-size:14px;padding:9px 18px}
+.thumb{width:56px;height:56px;border-radius:13px;background:url(/banner.png) 80% center/cover;display:grid;place-items:center;font-size:28px}.moon{background:#d9def6;color:#52568a}.sun{background:#ffe3d2;color:#ae5940}
+dialog{border:1px solid #ccdcd2;border-radius:22px;color:#193e3b;width:min(640px,88vw);padding:26px;background:#fffef9}dialog::backdrop{background:#122e305e}dialog h2{margin:0 0 22px}.close{float:right}.dialogActions{display:grid;gap:14px}.dialogActions a{color:#21534a}.contact{margin:0;padding:0}
+@media(max-width:1100px){.side{padding:17px 12px}.main{padding:20px 24px}.librow{gap:9px;padding:10px}.brand{font-size:21px}.hero button{padding:12px 16px}.librow small{font-size:12px}}
+@media(max-height:740px){.menu{margin-top:15px}.menu button{height:43px}}
+</style><style>
+.preview{height:155px;background:var(--wall) center/cover;border-radius:16px}
+.pay,.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pay figure{margin:0;text-align:center}.pay figcaption{font-weight:bold;margin-bottom:12px}
+.pay img{max-width:100%;max-height:52vh;border-radius:14px}
+#report{display:grid;gap:11px}#report label{display:grid;gap:5px}
+#report input:not([hidden]),#report textarea{width:100%;border:1px solid #bdcec5;border-radius:10px;background:white;padding:9px;font:inherit;color:inherit;resize:vertical}
+#shot{max-height:120px;max-width:70%;vertical-align:middle}
+#attach{border:1px dashed #649888;background:#eef7f1}
+#report button{margin:0;font-size:14px}#result{overflow-wrap:anywhere;color:#865423}
+#mailBox .contact{margin-top:14px}#mailBox .contact-inner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#mailBox .mail-row{margin:0;padding:0;border:0}
+html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
+</style></head>
+<body>
+<div class="app"><aside class="side"><div class="brand"><span class="brand-mark"></span><b>绅士魔盒<small>AGY BOX</small></b></div>
+<nav class="menu">
+<button id="homeBtn" class="active"><i>&#xE80F;</i>我的游戏</button>
+<button id="scanBtn"><i>&#xE721;</i>扫描游戏</button>
+<button id="panelBtn"><i>&#xE713;</i>修改面板</button>
+<button id="saveBtn"><i>&#xE74E;</i>存档管理</button><hr>
+<button id="feedbackBtn"><i>&#xE8BD;</i>问题反馈</button>
+<button id="supportBtn"><i>&#xEB51;</i>赞助作者</button>
+<button id="settingsBtn"><i>&#xE71D;</i>软件设置</button></nav>
+<div class="owner"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 2.0 β4</small></div></div></aside>
+<main class="main"><div class="home"><h1>我的游戏<small id="total"></small></h1><div><button id="scanTop">扫描本机</button><button id="addGame" class="primary">＋ 添加游戏</button></div></div>
+<div id="library"><section class="hero" id="hero"></section><div class="listTitle"><h2>全部游戏</h2><select id="order"><option value="recent">按最近游玩排序</option><option value="name">按游戏名称排序</option></select></div><div class="library" id="games"></div></div>
+<div id="content" hidden></div></main></div>
+<dialog id="modal"><button class="close" onclick="this.parentElement.close()">关闭</button><h2 id="modalTitle"></h2><div class="dialogActions" id="bodyBox"></div><div id="mailBox" hidden></div></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<template id="authorInfo">
+  <footer class="contact"><div class="contact-inner">
+    <div class="contact-heading"><strong>作者 · 老槐树</strong>
+    <a id="feedbackMail" href="mailto:2196618702@qq.com">邮件反馈 ↗</a></div>
+    <div class="mail-row"><span id="emailAddress">2196618702@qq.com</span><button id="copyEmail" type="button" aria-label="复制邮箱">复制</button></div>
+  </div></footer>
+</template>
+<script>
+(() => {
+  'use strict';
+  const lang=localStorage.getItem('boxLanguage')||'zh';
+  document.documentElement.lang=lang;
+  if(['en','ja','ko'].includes(lang)){
+    const column=['zh','en','ja','ko'].indexOf(lang);
+    const labels=new Map(`
+当前版本未接通在线反馈，请导出邮件草稿并发送给作者。|Online reporting is unavailable. Export and send an email draft.|オンライン未接続のためメール下書きを保存して送信してください。|온라인 신고 미연결. 메일 초안을 저장해 전송하세요.
+地图列表|Maps|マップ一覧|지도 목록
+正在选择…|Selecting…|選択中…|선택 중…
+游戏已添加。|Game added.|追加しました。|추가되었습니다.
+桥接已挂载。|Bridge installed.|導入しました。|설치되었습니다.
+已从备份还原。|Backup restored.|復元しました。|복원되었습니다.
+游戏已启动。|Game launched.|起動しました。|실행되었습니다.
+已移出游戏库。|Removed.|削除しました。|제거되었습니다.
+没有匹配结果。|No results.|該当なし。|결과 없음.
+没有匹配变量。|No variables found.|変数がありません。|변수가 없습니다.
+没有匹配开关。|No switches found.|スイッチがありません。|스위치가 없습니다.
+仅开启名称明确指向解锁的开关，建议先另存。|Only clearly named unlock switches will be enabled. Back up first.|明確な解放スイッチのみを有効にします。別途保存してください。|명확한 해제 스위치만 켭니다. 먼저 백업하세요.
+没有识别到待开启的解锁开关。独立画廊存档需单独适配。|No unlock switches detected. Separate gallery saves require game-specific support.|解放スイッチなし。独立データは個別対応が必要です。|해제 스위치 없음. 별도 갤러리 저장은 개별 지원이 필요합니다.
+手动查找与对比|Find and compare|検索と比較|검색 및 비교
+记录当前状态|Capture state|状態を記録|상태 기록
+对比变化|Compare|比較|비교
+输入名称或 #编号查找其他开关|Search by name or #ID|名前・#IDで検索|이름 또는 #ID 검색
+勾选当前未开启项|Select inactive|未解放を選択|꺼진 항목 선택
+清空选择|Clear|解除|선택 해제
+开启所选|Enable selected|選択を有効化|선택 켜기
+我的游戏|My games|マイゲーム|내 게임
+扫描游戏|Scan games|ゲームを検索|게임 검색
+修改面板|Trainer|編集パネル|수정 패널
+存档管理|Save manager|セーブ管理|저장 관리
+问题反馈|Feedback|不具合報告|문제 신고
+赞助作者|Support|作者を応援|개발자 후원
+软件设置|Settings|設定|설정
+关闭|Close|閉じる|닫기
+扫描本机|Scan PC|PCを検索|PC 검색
+＋ 添加游戏|＋ Add game|＋ ゲーム追加|＋ 게임 추가
+＋　添加游戏|＋ Add game|＋ ゲーム追加|＋ 게임 추가
+添加你的第一款游戏|Add your first game|最初のゲームを追加|첫 게임 추가
+欢迎使用绅士魔盒|Welcome to AGY Box|AGY Box へようこそ|AGY Box에 오신 것을 환영합니다
+选择游戏主程序所在的文件夹|Select the folder containing the game executable|ゲームの実行ファイルがあるフォルダを選択|게임 실행 파일이 있는 폴더를 선택하세요
+全部游戏|All games|すべてのゲーム|모든 게임
+按最近游玩排序|Recently played|最近遊んだ順|최근 플레이순
+按游戏名称排序|By title|タイトル順|이름순
+游戏库暂时为空。添加游戏后，可以在这里启动游戏或打开修改面板。|Add a game to launch it or open the trainer here.|ゲームを追加すると、起動や編集ができます。|게임을 추가하면 여기서 실행하거나 수정할 수 있습니다.
+界面语言|Language|表示言語|언어
+游戏库默认排序|Default sort|並び順|기본 정렬
+最近游玩|Recently played|最近プレイ|최근 플레이
+游戏名称|Game title|ゲーム名|게임 이름
+主页壁纸|Home wallpaper|ホームの壁紙|홈 배경화면
+选择图片|Choose image|画像を選択|이미지 선택
+恢复默认|Restore default|初期設定に戻す|기본값 복원
+已保存|Saved|保存しました|저장됨
+无法保存，请选择较小的图片。|Choose a smaller image.|小さい画像を選択してください。|작은 이미지를 선택하세요.
+查看版本更新 ↗|Check for updates ↗|更新を確認 ↗|업데이트 확인 ↗
+绅士魔盒免费使用，感谢你的自愿支持。|AGY Box is free. Thank you for your support!|AGY Box は無料です。応援ありがとうございます。|AGY Box는 무료입니다. 후원에 감사드립니다.
+微信支付|WeChat Pay|WeChat Pay|위챗페이
+支付宝|Alipay|Alipay|알리페이
+游戏引擎|Game engine|ゲームエンジン|게임 엔진
+修改器版本|Trainer version|アプリのバージョン|앱 버전
+问题描述|Description|問題の詳細|문제 설명
+请描述操作步骤和遇到的问题|What did you do and what happened?|操作手順と症状を記入してください|진행한 단계와 문제를 설명해 주세요
+Ctrl+V 粘贴截图，或点击选择|Paste a screenshot (Ctrl+V) or click to browse|Ctrl+V で画像を貼り付け、またはクリックして選択|Ctrl+V로 스크린샷 붙여넣기 또는 클릭하여 선택
+移除截图|Remove image|画像を削除|이미지 삭제
+提交后，作者可查看表单和截图。Cloudflare 保存 30 天，请先遮挡个人信息。|The author can see your report and screenshot. Cloudflare stores them for 30 days. Hide personal details.|作者が内容と画像を確認できます。Cloudflare に30日間保存されます。個人情報を隠してください。|개발자가 내용과 이미지를 확인할 수 있습니다. Cloudflare에 30일간 저장됩니다. 개인정보를 가려주세요.
+提交反馈|Submit|送信|제출
+导出邮件草稿|Export email draft|メール下書きを保存|메일 초안 저장
+请在邮件客户端打开草稿并发送。|Open the draft in your mail app and send it.|メールアプリで下書きを開いて送信してください。|메일 앱에서 초안을 열고 보내세요.
+请填完整。|Complete all fields.|すべて入力してください。|모두 입력하세요.
+接收服务尚未配置，反馈未发送。可导出邮件草稿。|No server configured. Nothing sent. Export an email draft instead.|サーバー未設定のため未送信です。メール下書きを保存できます。|서버 미설정으로 전송되지 않았습니다. 메일 초안을 저장하세요.
+提交未确认，请检查网络或导出邮件草稿。|Delivery unconfirmed. Check your network or export a draft.|送信未確認です。接続を確認するか下書きを保存してください。|전송 미확인. 네트워크를 확인하거나 초안을 저장하세요.
+请选择 16 MB 以内的 PNG、JPG 或 WebP 图片。|Choose PNG, JPG or WebP up to 16 MB.|16 MB 以下の PNG、JPG、WebP を選択してください。|16 MB 이하 PNG, JPG, WebP를 선택하세요.
+提交过于频繁，请稍等一分钟再试。|Please wait one minute before submitting again.|1分後に再送してください。|1분 후 다시 시도하세요.
+已收到反馈|Feedback received|受信しました|접수 완료
+作者 · 老槐树|Author · 老槐树|作者 · 老槐树|개발자 · 老槐树
+邮件反馈 ↗|Email ↗|メール ↗|메일 ↗
+复制|Copy|コピー|복사
+邮箱已复制|Email copied|コピーしました|복사했습니다
+当前游戏|Current game|現在のゲーム|현재 게임
+离线 JSON|Offline JSON|オフライン JSON|오프라인 JSON
+实时修改|Live|リアルタイム|실시간
+编辑存档|Edit save|セーブ編集|저장 편집
+启动游戏|Launch|起動|실행
+▶　启动游戏|▶ Launch|▶ 起動|▶ 실행
+打开修改面板|Open trainer|編集パネルを開く|수정 패널 열기
+桥接已挂载|Bridge installed|導入済み|연동 설치됨
+尚未挂载|No bridge|未導入|미설치
+已连接|Connected|接続済み|연결됨
+● 已连接|● Connected|● 接続済み|● 연결됨
+○ 未连接|○ Offline|○ 未接続|○ 연결 안 됨
+请先添加游戏。|Add a game first.|ゲームを追加してください。|게임을 먼저 추가하세요.
+编辑 JSON 存档|Edit JSON save|JSON セーブ編集|JSON 저장 편집
+打开存档目录|Open save folder|セーブフォルダを開く|저장 폴더 열기
+挂载桥接|Install bridge|ブリッジ導入|브리지 설치
+卸载还原|Restore|元に戻す|복원
+移出列表|Remove|一覧から削除|목록에서 제거
+尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。|Install the bridge, launch the game and load a save or start a new game.|ブリッジを導入し、ゲームを起動してロードまたはニューゲームを選択してください。|브리지를 설치하고 게임을 실행한 뒤 저장을 불러오거나 새 게임을 시작하세요.
+等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。|Enter a map or battle. Restart the game if it was running during installation.|マップか戦闘に入ってください。導入時に起動中なら再起動してください。|맵이나 전투에 진입하세요. 설치 중 실행 중이었다면 게임을 재시작하세요.
+游戏连接后显示实时数据。|Live data appears when connected.|接続後にデータを表示します。|연결 후 실시간 데이터가 표시됩니다.
+快捷开关|Quick options|簡易設定|빠른 설정
+角色 & 金币|Party & gold|仲間と所持金|캐릭터 및 골드
+物品 / 装备|Inventory|アイテム・装備|아이템 및 장비
+变量 & 开关|Variables & switches|変数・スイッチ|변수 및 스위치
+回想解锁|Gallery|回想解放|회상 해제
+地图|Maps|マップ|지도
+全体攻击|Attack all|全体攻撃|전체 공격
+一击必杀|One-hit KO|一撃必殺|일격 필살
+无敌锁血|Invincible|無敵|무적
+穿墙|Walk through walls|壁抜け|벽 통과
+不遇敌|No encounters|遭遇なし|인카운터 없음
+对话瞬显 + 空格快进|Instant dialogue|会話早送り|대화 가속
+战斗动画加速|Fast battles|戦闘演出加速|전투 가속
+商店 ±99 步进|Shop ±99|購入数 ±99|상점 ±99
+我方攻击和伤害技能作用于全体敌人|Hit all enemies|敵全体に攻撃|모든 적 공격
+我方伤害技能直接击败敌人|Defeat enemies in one hit|敵を一撃で倒す|한 번에 적 처치
+队员生命值持续保持满值|Keep party HP full|全員のHPを維持|파티 HP 최대 유지
+忽略地图通行限制|Ignore map collisions|通行制限を無視|이동 제한 무시
+阻止地图随机遇敌|Disable random encounters|ランダム遭遇を停止|랜덤 전투 방지
+文字即时显示，按住空格快速继续|Hold Space to advance|スペース長押しで進む|스페이스바로 빠르게 진행
+战斗动画约三倍速|About 3× speed|約3倍速|약 3배속
+购买数量每次增减 99|Change quantity by 99|購入数を99ずつ変更|99개씩 변경
+倍率|Multipliers|倍率|배율
+跑图速度倍率|Movement|移動速度|이동 속도
+经验倍率|Experience|経験値|경험치
+金币倍率|Gold|所持金|골드
+金币|Gold|所持金|골드
+写入|Apply|反映|적용
+队伍|Party|パーティー|파티
+全队满血满蓝|Restore party HP/MP|全員のHP・MP回復|파티 HP/MP 회복
+角色|Character|キャラクター|캐릭터
+等级|Level|レベル|레벨
+当前经验|EXP|経験値|경험치
+生命 HP|HP|HP|HP
+魔法 MP|MP|MP|MP
+怒气 TP|TP|TP|TP
+最大生命|Max HP|最大HP|최대 HP
+最大魔法|Max MP|最大MP|최대 MP
+攻击|Attack|攻撃|공격
+防御|Defense|防御|방어
+魔攻|Magic ATK|魔法攻撃|마법 공격
+魔防|Magic DEF|魔法防御|마법 방어
+敏捷|Agility|敏捷性|민첩
+幸运|Luck|運|행운
+物品 / 武器 / 防具|Items / Weapons / Armor|アイテム・武器・防具|아이템 / 무기 / 방어구
+物品|Items|アイテム|아이템
+武器|Weapons|武器|무기
+防具|Armor|防具|방어구
+搜索名称或 ID，支持中文 / 日文|Search by name or ID|名前・IDで検索|이름 또는 ID 검색
+变量 & 开关搜索器|Variables & switches|変数・スイッチ検索|변수 및 스위치 검색
+全部开关设为 ON|Turn all ON|すべてON|모두 켜기
+锁定|Lock|固定|잠금
+已锁定|Locked|固定済み|잠김
+变量|Variables|変数|변수
+开关|Switches|スイッチ|스위치
+一键解锁回想|Unlock gallery|回想を一括解放|회상 일괄 해제
+离线存档修改|Offline save editor|セーブ編集|오프라인 저장 편집
+ACT · 动作|ACT · Action|ACT · アクション|ACT · 액션
+RPG · 角色扮演|RPG|RPG|RPG
+导出修改副本|Export copy|コピーを保存|사본 내보내기
+搜索字段名（留空显示全部）|Search fields|項目を検索|필드 검색
+关闭游戏后选择 UTF-8 明文 JSON 存档，修改后导出副本。请先备份原档，再按原文件名替换并读档。加密、二进制和带校验的存档暂不支持。|Close the game and back up your save. Edit a plain UTF-8 JSON save, then replace it with the exported copy under the original name. Encrypted, binary or checksummed saves are unsupported.|ゲームを終了し、バックアップ後に UTF-8 JSON を編集して同名で置き換えます。暗号化・バイナリ・チェックサム付きは非対応です。|게임 종료 후 백업하세요. UTF-8 JSON을 편집하고 원래 이름으로 교체하세요. 암호화, 바이너리, 체크섬 파일은 지원하지 않습니다.
+`.trim().split('\n').map(line=>{const row=line.split('|');return [row[0],row[column]];}));
+    function localize(node){
+      if(node.nodeType===3){
+        const key=node.data.trim();
+        if(!key||node.parentElement?.closest('script,style,.name,.title,[title],#actorSelect,textarea,[data-found],.sub'))return;
+        let value=labels.get(key);
+        if(node.parentElement?.id==='total')value=key.replace(/ 款游戏$/,['',' games',' 本','개'][column]);
+        if(!value)value=key.replace(/^(地图列表|开启所选|变量|开关|一键解锁回想|已收到反馈)(?=[ （])/,s=>labels.get(s)).replace(/(离线 JSON|已连接|桥接已挂载|尚未挂载|编辑 JSON 存档|打开存档目录)$/,s=>labels.get(s));
+        if(value!==key)node.data=node.data.replace(key,value);
+      }else if(node.nodeType===1){
+        if(node.placeholder && labels.has(node.placeholder))node.placeholder=labels.get(node.placeholder);
+        node.childNodes.forEach(localize);
+      }
+    }
+    localize(document.body);
+    new MutationObserver(records=>records.forEach(r=>r.type==='characterData'?localize(r.target):r.addedNodes.forEach(localize)))
+      .observe(document.body,{subtree:true,childList:true,characterData:true});
+  }
+  const $ = s => document.querySelector(s);
+  $('#mailBox').append($('#authorInfo').content.cloneNode(true));
+  $('#copyEmail').onclick = async () => {
+    const address = $('#emailAddress');
+    try {
+      await navigator.clipboard.writeText(address.textContent);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(address);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      if (!document.execCommand('copy')) {
+        note('已选中邮箱，请按 Ctrl+C 复制。', true);
+        return;
+      }
+      selection.removeAllRanges();
+    }
+    note('邮箱已复制');
+  };
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let games = [], selected = localStorage.getItem('agySelected') || '', tab = 'quick', state = null, settings = null, actorId = 0, search = '', kind = 'item', toastTimer, editTimer;
+  const toggles = [
+    ['allAttack','全体攻击','我方攻击和伤害技能作用于全体敌人'],['oneHit','一击必杀','我方伤害技能直接击败敌人'],
+    ['invincible','无敌锁血','队员生命值持续保持满值'],['noclip','穿墙','忽略地图通行限制'],
+    ['noEncounter','不遇敌','阻止地图随机遇敌'],['fastText','对话瞬显 + 空格快进','文字即时显示，按住空格快速继续'],
+    ['fastAnimation','战斗动画加速','战斗动画约三倍速'],['shopStep99','商店 ±99 步进','购买数量每次增减 99']
+  ];
+  const rateNames = [['moveRate','跑图速度倍率'],['expRate','经验倍率'],['goldRate','金币倍率']];
+  const statNames = [['level','等级'],['exp','当前经验'],['hp','生命 HP'],['mp','魔法 MP'],['tp','怒气 TP'],['param0','最大生命'],['param1','最大魔法'],['param2','攻击'],['param3','防御'],['param4','魔攻'],['param5','魔防'],['param6','敏捷'],['param7','幸运']];
+  async function api(url, method='GET', data) {
+    const response = await fetch(url, { method, headers: {'X-AGY-Session':'__AGY_PAGE_SESSION__',...(data ? {'Content-Type':'application/json'} : {})}, body: data ? JSON.stringify(data) : undefined });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || '请求失败');
+    return result;
+  }
+  function note(message, error=false) {
+    const el = $('#toast'); el.textContent = message; el.className = 'toast'+(error?' error':''); el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 4200);
+  }
+  async function loadGames() {
+    games = (await api('/api/games')).games;
+    if (!games.some(g => g.id === selected)) selected = games[0]?.id || '';
+    renderGames();
+    await loadState();
+  }
+  async function loadState() {
+    if (!selected) { state = null; settings = null; render(); return; }
+    try {
+      const result = await api(`/api/games/${selected}/state`);
+      if (selected !== result.game.id) return;
+      const sameRecall = tab === 'recall' && recall.connection === result.connection &&
+        state && result.state && JSON.stringify(state.switches) === JSON.stringify(result.state.switches);
+      if (recall.connection !== result.connection) recall = newRecall(result.connection);
+      state = result.state; settings = result.settings;
+      const index = games.findIndex(g => g.id === selected);
+      if (index >= 0) games[index] = result.game;
+      renderGames();
+      if (sameRecall) return;
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && ['INPUT','SELECT'].includes(focused.tagName)) {
+        $('#connection') && ($('#connection').textContent = result.game.connected ? '● 已连接' : '○ 未连接');
+      } else render();
+    } catch (e) { note(e.message, true); }
+  }
+  function renderGames() {
+    const game = selectedGame();
+    const subject = 'AGY 修改器反馈 · ' + (game ? game.name : '游戏兼容问题');
+    const body = ['游戏名称：' + (game ? game.name : ''), '引擎：' + (game ? game.engine : ''),
+      '游戏版本：', '哪项修改没有生效：', '操作步骤和实际结果：'].join('\r\n');
+    $('#feedbackMail').href = 'mailto:2196618702@qq.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    $('#total').textContent=games.length+' 款游戏';
+    const recent=[...games].sort((a,b)=>Number(localStorage.getItem('last-'+b.id))-Number(localStorage.getItem('last-'+a.id)));
+    const featured=recent.find(g=>localStorage.getItem('last-'+g.id)) || game || recent[0];
+    const engine=g=>g.launchOnly?g.engine:'RPG Maker '+g.engine;
+    $('#hero').innerHTML=featured?`<small>${localStorage.getItem('last-'+featured.id)?'最近游玩':'当前游戏'}</small><h2 title="${esc(featured.name)}">${esc(featured.name)}</h2>
+      <p>${esc(engine(featured))}　 ·　 ${featured.launchOnly?'离线 JSON':featured.connected?'已连接':featured.installed?'桥接已挂载':'尚未挂载'}</p>
+      <div><button data-start="${featured.id}">▶　启动游戏</button><button data-open="${featured.id}">${featured.launchOnly?'编辑存档':'打开修改面板'}</button></div>`:
+      '<small>欢迎使用绅士魔盒</small><h2>添加你的第一款游戏</h2><p>选择游戏主程序所在的文件夹</p><div><button id="firstGame">＋　添加游戏</button><button id="findGames">扫描游戏</button></div>';
+    if ($('#order').value==='name') recent.sort((a,b)=>a.name.localeCompare(b.name,'zh'));
+    $('#games').innerHTML=recent.map((g,i)=>`<div class="librow" data-game="${g.id}">
+      <span class="thumb ${i%3===1?'moon':i%3===2?'sun':''}">${['','☾','✿'][i%3]}</span>
+      <strong title="${esc(g.name)}">${esc(g.name)}</strong><small>${esc(engine(g))}</small>
+      <em class="${g.launchOnly?'off':''}">${g.launchOnly?'离线 JSON':'实时修改'}</em>
+      <button>${g.launchOnly?'编辑存档':'修改面板'}</button></div>`).join('') ||
+      '<div class="empty">游戏库暂时为空。添加游戏后，可以在这里启动游戏或打开修改面板。</div>';
+  }
+  function home(){
+    $('#content').hidden=true;
+    $('#library').hidden=false;
+    $('.home h1').firstChild.nodeValue='我的游戏';
+    $('#total').hidden=false;
+    $('#homeBtn').classList.add('active');
+    $('#panelBtn').classList.remove('active');
+    renderGames();
+  }
+  function choose(id){
+    selected=id;
+    localStorage.setItem('agySelected',id);
+    state=null;settings=null;recall=newRecall(null);tab='quick';search='';
+  }
+  function openPanel(id){
+    if(!id)return $('#addGame').click();
+    choose(id);
+    $('#library').hidden=true;
+    $('#content').hidden=false;
+    $('.home h1').firstChild.nodeValue='修改面板';
+    $('#total').hidden=true;
+    $('#homeBtn').classList.remove('active');
+    $('#panelBtn').classList.add('active');
+    render();loadState();
+  }
+  function modal(title,html){
+    $('#modalTitle').textContent=title;
+    $('#bodyBox').onclick=null;
+    $('#bodyBox').innerHTML=html;
+    $('#mailBox').hidden=title!=='问题反馈';
+    $('#modal').showModal();
+  }
+  $('#homeBtn').onclick=home;
+  $('#order').value=localStorage.getItem('boxOrder')||'recent';
+  $('#order').onchange=()=>{localStorage.setItem('boxOrder',$('#order').value);renderGames();};
+  $('#panelBtn').onclick=()=>openPanel(selected);
+  $('#games').onclick=e=>{
+    const row=e.target.closest('[data-game]');
+    if(row)openPanel(row.dataset.game);
+  };
+  $('#hero').onclick=e=>{
+    const t=e.target;
+    if(t.id==='firstGame')$('#addGame').click();
+    if(t.id==='findGames')$('#scanBtn').click();
+    if(t.dataset.open)openPanel(t.dataset.open);
+    if(t.dataset.start){choose(t.dataset.start);postAction('launch');}
+  };
+  $('#scanBtn').onclick=$('#scanTop').onclick=async()=>{
+    try{
+      const picked=await api('/api/pick-folder','POST');
+      if(!picked.path)return;
+      note('正在扫描所选目录…');
+      const {found}=await api('/api/scan','POST',{path:picked.path});
+      modal('扫描游戏',found.map((f,i)=>`<button data-found="${i}">${esc(f.name)} · ${esc(f.engine)}<br><small>${esc(f.root)}</small></button>`).join('')||'所选目录及其下三层未找到 MV、MZ 或 Unity 游戏。其他游戏请用「添加游戏」。');
+      $('#bodyBox').onclick=async event=>{
+        const btn=event.target.closest('[data-found]');
+        if(!btn)return;
+        const f=found[btn.dataset.found];
+        try{
+          const result=await api('/api/games','POST',{path:f.root,launchOnly:f.engine==='Unity'});
+          choose(result.game.id);$('#modal').close();home();await loadGames();
+        }catch(error){note(error.message,true);}
+      };
+    }catch(error){note(error.message,true);}
+  };
+  $('#supportBtn').onclick=()=>modal('赞助作者',`
+    <p>绅士魔盒免费使用，感谢你的自愿支持。</p>
+    <div class="pay"><figure><figcaption>微信支付</figcaption><img src="/wechat.png" alt="微信支付"></figure>
+    <figure><figcaption>支付宝</figcaption><img src="/alipay.jpg" alt="支付宝"></figure></div>`);
+  $('#settingsBtn').onclick=()=>{
+    modal('软件设置',`<label>界面语言　<select id="language"><option value="zh">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option></select></label>
+    <label>游戏库默认排序　<select id="sortPref"><option value="recent">最近游玩</option><option value="name">游戏名称</option></select></label>
+    <strong>主页壁纸</strong><div class="preview"></div>
+    <div><button id="chooseBg">选择图片</button><button id="restoreBg">恢复默认</button></div>
+    <input type="file" id="bgFile" hidden accept="image/jpeg,image/png,image/webp">
+    <small id="bgMsg" role="status"></small>
+    <a href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases">查看版本更新 ↗</a>`);
+    $('#language').value=lang;
+    $('#language').onchange=e=>{localStorage.setItem('boxLanguage',e.target.value);location.reload();};
+    $('#sortPref').value=$('#order').value;
+    $('#sortPref').onchange=e=>{$('#order').value=e.target.value;$('#order').onchange();};
+    $('#chooseBg').onclick=()=>$('#bgFile').click();
+    $('#restoreBg').onclick=()=>{localStorage.removeItem('boxBg');applyBackground();$('#bgMsg').textContent='';};
+    $('#bgFile').onchange=async e=>{
+      const file=e.target.files[0];
+      if(!file)return;
+      try{
+        const image=await picture(file,2048);
+        if(!e.target.isConnected)return;
+        localStorage.setItem('boxBg',image);
+        applyBackground();
+        $('#bgMsg').textContent='已保存';
+      }catch(error){if(e.target.isConnected)$('#bgMsg').textContent='无法保存，请选择较小的图片。';}
+    };
+  };
+  function applyBackground(){
+    const image=localStorage.getItem('boxBg');
+    document.documentElement.style.setProperty('--wall',image?'url("'+image+'")':'url(/banner.png)');
+  }
+  applyBackground();
+  async function picture(file,max){
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>16*1024*1024)throw Error('image');
+    const img=await createImageBitmap(file);
+    const canvas=document.createElement('canvas');
+    const ratio=Math.min(1,max/Math.max(img.width,img.height));
+    canvas.width=Math.max(1,Math.round(img.width*ratio));
+    canvas.height=Math.max(1,Math.round(img.height*ratio));
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    img.close();
+    const result=canvas.toDataURL('image/jpeg',0.9);
+    if(result.length>3500000)throw Error('image');
+    return result;
+  }
+  $('#feedbackBtn').onclick=()=>{
+    const current=$('#library').hidden?selectedGame():games.find(g=>g.id===$('#hero [data-open]')?.dataset.open)||selectedGame();
+    modal('问题反馈',`<form id="report">
+      <small id="offlineReport" hidden>当前版本未接通在线反馈，请导出邮件草稿并发送给作者。</small>
+      <label>游戏名称<input id="reportName" list="titles" maxlength="200" required></label>
+      <datalist id="titles">${games.map(g=>'<option value="'+esc(g.name)+'"></option>').join('')}</datalist>
+      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="2.0 Beta 4"></label></div>
+      <label>问题描述<textarea id="description" rows="3" maxlength="3000" required placeholder="请描述操作步骤和遇到的问题"></textarea></label>
+      <input type="file" hidden id="screenFile" accept="image/png,image/jpeg,image/webp">
+      <button type="button" id="attach">Ctrl+V 粘贴截图，或点击选择</button>
+      <div id="attachment" hidden><img id="shot" alt="截图"><button type="button" id="discard">移除截图</button></div>
+      <small>提交后，作者可查看表单和截图。Cloudflare 保存 30 天，请先遮挡个人信息。</small>
+      <div id="result" role="status"></div><div class="row"><button type="submit" id="submitReport" class="primary">提交反馈</button><button type="button" id="draft">导出邮件草稿</button></div>
+    </form>`);
+    const form=$('#report'),name=$('#reportName'),engine=$('#engine'),result=$('#result'),submit=$('#submitReport');
+    if('__FEEDBACK_ENABLED__'!=='yes'){
+      $('#offlineReport').hidden=false;
+      submit.hidden=true;
+      $('#draft').classList.add('primary');
+    }
+    name.value=current?.name||'';engine.value=current?.engine||'';
+    name.oninput=()=>{engine.value=games.find(g=>g.name===name.value)?.engine||'';};
+    let image='', revision=0;
+    async function attach(file){
+      if(!file)return;
+      const id=++revision;
+      submit.disabled=$('#draft').disabled=true;
+      try{
+        const next=await picture(file,1920);
+        if(!form.isConnected||revision!==id)return;
+        image=next;$('#shot').src=image;$('#attachment').hidden=false;result.textContent='';
+      } catch {result.textContent='请选择 16 MB 以内的 PNG、JPG 或 WebP 图片。';}
+      finally {if(revision===id&&form.isConnected)submit.disabled=$('#draft').disabled=false;}
+    }
+    $('#modal').onpaste=e=>{
+      const file=e.clipboardData.files[0];
+      if(file && form.isConnected){e.preventDefault();attach(file);}
+    };
+    $('#modal').onclose=()=>{$('#modal').onpaste=null;form.remove();};
+    $('#attach').onclick=()=>$('#screenFile').click();
+    $('#screenFile').onchange=e=>attach(e.target.files[0]);
+    $('#discard').onclick=()=>{revision++;image='';$('#attachment').hidden=true;$('#shot').removeAttribute('src');$('#screenFile').value='';submit.disabled=$('#draft').disabled=false;};
+    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'2.0 Beta 4',description:$('#description').value.trim(),image};}
+    $('#draft').onclick=()=>{
+      if(!form.reportValidity())return;
+      const data=report();
+      const body=[data.game,data.engine,'AGY Box '+data.version,'',data.description].join('\r\n');
+      const boundary=crypto.randomUUID();
+      const lines=['To: 2196618702@qq.com','X-Unsent: 1','Subject: AGY Box feedback','MIME-Version: 1.0','Content-Type: multipart/mixed; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: base64','',btoa(unescape(encodeURIComponent(body))).match(/.{1,76}/g).join('\r\n')];
+      if(image)lines.push('--'+boundary,'Content-Type: image/jpeg','Content-Disposition: attachment; filename="screenshot.jpg"','Content-Transfer-Encoding: base64','',image.split(',')[1].match(/.{1,76}/g).join('\r\n'));
+      lines.push('--'+boundary+'--','');
+      const a=document.createElement('a');a.download='AGY-feedback.eml';a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'message/rfc822'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      result.textContent='请在邮件客户端打开草稿并发送。';
+    };
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(submit.hidden||submit.disabled)return;
+      const data=report();
+      if(!data.game||!data.engine||!data.description){result.textContent='请填完整。';return;}
+      submit.disabled=true;
+      try{
+        const reply=await api('/api/feedback','POST',data);
+        if(reply.limited){result.textContent='提交过于频繁，请稍等一分钟再试。';submit.disabled=false;return;}
+        if(!reply.received){result.textContent='接收服务尚未配置，反馈未发送。可导出邮件草稿。';submit.disabled=false;return;}
+        result.textContent='已收到反馈 · '+reply.id;
+        form.querySelectorAll('input,textarea,#attach,#discard').forEach(el=>el.disabled=true);
+      } catch {result.textContent='提交未确认，请检查网络或导出邮件草稿。';submit.disabled=false;}
+    };
+  };
+
+  $('#saveBtn').onclick=()=>{
+    modal('存档管理',games.map(g=>`<button data-save="${g.id}">${esc(g.name)} · ${g.launchOnly?'编辑 JSON 存档':'打开存档目录'}</button>`).join('')||'请先添加游戏。');
+    $('#bodyBox').onclick=async e=>{
+      const id=e.target.dataset.save;
+      if(!id)return;
+      $('#modal').close();
+      if(games.find(g=>g.id===id)?.launchOnly)return openPanel(id);
+      try{await api('/api/games/'+id+'/saves','POST');}catch(error){note(error.message,true);}
+    };
+  };
+  function selectedGame() { return games.find(g => g.id === selected); }
+  function render() {
+    if (!$('#library').hidden) return;
+    const g = selectedGame();
+    if (!g) {
+      $('#content').innerHTML = '<div class="welcome"><h2>添加你的第一款游戏</h2><p>选择游戏主程序所在的文件夹。</p><button type="button" class="primary" id="firstGame">＋ 添加游戏</button></div>';
+      $('#firstGame').onclick = () => $('#addGame').click();
+      return;
+    }
+    if (g.launchOnly) {
+      $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div></div>
+      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="remove" class="danger">移出列表</button></div>
+      <div class="notice">关闭游戏后选择 UTF-8 明文 JSON 存档，修改后导出副本。请先备份原档，再按原文件名替换并读档。加密、二进制和带校验的存档暂不支持。</div>
+      <section class="box"><div class="section"><h2>离线存档修改</h2>
+      <select id="profile"><option value="act">ACT · 动作</option><option value="rpg">RPG · 角色扮演</option></select></div>
+      <input type="file" id="saveFile"><p id="saveStatus" role="status"></p>
+      <input class="search" id="fieldSearch" placeholder="搜索字段名（留空显示全部）">
+      <button id="exportSave" class="primary" disabled>导出修改副本</button>
+      <div id="saveFields" class="list"></div></section>`;
+      setupEditor(g);
+      return;
+    }
+    $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div><span id="connection" class="status ${g.connected?'on':''}">${g.connected?'● 已连接':'○ 未连接'}</span><button class="primary" data-action="launch">▶　启动游戏</button></div>
+      <div class="toolbar"><button data-action="mount" class="primary">挂载桥接</button><button data-action="unmount">卸载还原</button><button data-action="remove" class="danger">移出列表</button></div>
+      ${!g.installed?'<div class="notice">尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。</div>':!g.connected?'<div class="notice">等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。</div>':''}
+      <nav class="tabs">${[['quick','快捷开关'],['actors','角色 & 金币'],['items','物品 / 装备'],['variables','变量 & 开关'],['recall','回想解锁'],['maps','地图']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</nav><div id="panel">${renderPanel()}</div>`;
+  }
+  function setupEditor(game) {
+    const profile = $('#profile');
+    const key = 'agyProfile-' + game.id;
+    profile.value = localStorage.getItem(key) || 'act';
+    const list = $('#saveFields'), status = $('#saveStatus'), file = $('#saveFile');
+    const output = $('#exportSave'), searchBox = $('#fieldSearch');
+    let data, fields = [], filename;
+    const labels = {
+      act: {hp:'生命',health:'生命',stamina:'体力',energy:'能量',ammo:'弹药',lives:'剩余生命',damage:'伤害',speed:'速度',attack:'攻击',defense:'防御'},
+      rpg: {gold:'金币',money:'金钱',coins:'金币',level:'等级',exp:'经验',xp:'经验',hp:'生命',mp:'魔力',skillpoints:'技能点'}
+    };
+    function collect(obj, path, depth) {
+      if (depth > 64) throw Error('存档嵌套过深。');
+      for (const [name, value] of Object.entries(obj)) {
+        const full = path ? path + '.' + name : name;
+        if (value && typeof value === 'object') collect(value, full, depth + 1);
+        if (typeof value === 'number') {
+          if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) throw Error('存档含超出精度的数字，无法安全导出。');
+          fields.push({obj,name,full});
+        }
+      }
+    }
+    function showFields() {
+      const names = labels[profile.value];
+      const query = searchBox.value.trim().toLowerCase();
+      const results = fields.map((f,index) => {
+        const name = f.name.replace(/_/g,'').toLowerCase();
+        return { ...f, index, label: Object.hasOwn(names,name) ? names[name] : '' };
+      }).filter(f => (f.full + f.label).toLowerCase().includes(query));
+      results.sort((a,b) => Number(!!b.label)-Number(!!a.label));
+      list.innerHTML = results.slice(0,200).map(f => `<label class="entry"><span class="name">${esc(f.label)} ${esc(f.full)}</span><input type="number" step="any" data-field="${f.index}" value="${f.obj[f.name]}"></label>`).join('');
+      status.textContent = filename ? filename + ' · 匹配 ' + results.length + ' 项，当前面板常用字段优先显示' + (results.length>200?'，请搜索缩小范围':'') : '请先选择存档';
+    }
+    profile.onchange = () => { localStorage.setItem(key,profile.value); showFields(); };
+    searchBox.oninput = showFields;
+    list.oninput = e => {
+      const input = e.target, f = fields[input.dataset.field];
+      if (!f) return;
+      const value = input.valueAsNumber;
+      const valid = Number.isFinite(value) && Math.abs(value)<=Number.MAX_SAFE_INTEGER;
+      if (valid) f.obj[f.name] = value;
+      input.setCustomValidity(valid?'':'请输入有效数字');
+      output.disabled = !!list.querySelector(':invalid');
+    };
+    list.onchange = e => { if (!e.target.validity.valid) { showFields(); output.disabled = false; } };
+    file.onchange = async () => {
+      const source = file.files[0];
+      fields = []; filename = ''; output.disabled = true; list.replaceChildren();
+      if (!source) return;
+      try {
+        if (source.size > 8*1024*1024) throw Error('请选择 8 MB 以内的存档。');
+        const raw = await source.arrayBuffer();
+        if (file.files[0] !== source) return;
+        data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
+        if (!data || typeof data !== 'object') throw Error();
+        collect(data,'',0);
+        filename = source.name; searchBox.value = ''; showFields(); output.disabled = !fields.length;
+      } catch (err) {
+        fields = [];
+        status.textContent = err.message.endsWith('。') ? err.message : '读取失败，请选择 UTF-8 明文 JSON 存档。';
+      }
+    };
+    output.onclick = () => {
+      const a = document.createElement('a');
+      a.download = 'AGY-' + filename.replace(/\.[^.]+$/,'') + '.json';
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    };
+  }
+
+  function autoRecall(row) {
+    const name = row.name.trim();
+    return !row.value && /回想|回忆|回憶|鉴赏|鑑賞|ギャラリー|gallery|recollection|cg/i.test(name)
+      && /解锁|解鎖|解放|開放|开放|unlock|閲覧済|已观看/i.test(name)
+      && !/禁止|取消|关闭|关掉|失效|重置|播放|进入|退出|离开|未解|不可|条件|判定|中止|解除|disable|reset|locked(?!.*unlock)|playing/i.test(name.replace(/unlocked/ig,''));
+  }
+
+  function newRecall(connection) {
+    return { connection, chosen: new Set(), before: null, changed: new Set(), applied: [] };
+  }
+  let recall = newRecall(null);
+  const galleryName = /回想|回忆|回憶|鉴赏|鑑賞|ギャラリー|アルバム|recollection|gallery|(?:^|[^a-z])cg(?:[^a-z]|$)/i;
+
+  function recallRows() {
+    const query = search.trim().toLowerCase();
+    return state.switches.filter(row => query
+      ? row.name.toLowerCase().includes(query) || String(row.id) === query.replace(/^#/, '')
+      : galleryName.test(row.name) || recall.changed.has(row.id) || recall.chosen.has(row.id));
+  }
+
+  function recallPanel() {
+    const rows = recallRows();
+    const available = rows.filter(row => !row.value);
+    const enabled = new Set(state.switches.filter(row => row.value).map(row => row.id));
+    const remaining = [...recall.chosen].filter(id => !enabled.has(id));
+    const confirmed = recall.applied.filter(id => enabled.has(id)).length;
+    const count = state.switches.filter(autoRecall).length;
+    return `<section class="box"><h3>回想解锁</h3>
+      <button class="primary" data-recall="auto" ${count ? '' : 'disabled'}>一键解锁回想（${count}）</button>
+      <p class="hint">${count ? '仅开启名称明确指向解锁的开关，建议先另存。' : '没有识别到待开启的解锁开关。独立画廊存档需单独适配。'}</p>
+      ${recall.applied.length ? '<p role="status">游戏已回报开启 ' + confirmed + ' / ' + recall.applied.length + ' 项，请重新进入回想室查看。</p>' : ''}
+      <details id="advancedRecall" ${recall.advanced?'open':''}><summary>手动查找与对比</summary>
+      <p>先另存到新档。核对名称和编号，只勾选用于解锁回想的开关；“回想播放中”“离开回想室”等也可能命中。</p>
+      <div class="row"><button data-recall="baseline">记录当前状态</button>
+      <button data-recall="compare" ${recall.before ? '' : 'disabled'}>对比变化</button></div>
+      <p class="hint">${recall.before ? '已记录。正常解锁一段回想，等游戏状态刷新后点击“对比变化”。' : '开关没有名称时，可对比正常解锁一段回想前后的变化，查找线索。'}</p>
+      <input class="search" id="search" aria-label="查找回想开关" placeholder="输入名称或 #编号查找其他开关" value="${esc(search)}">
+      <div class="section"><strong>当前显示 ${rows.length} 项</strong><div class="row">
+      <button data-recall="select" ${available.length ? '' : 'disabled'}>勾选当前未开启项</button>
+      <button data-recall="clear" ${recall.chosen.size ? '' : 'disabled'}>清空选择</button>
+      <button class="primary" data-recall="apply" ${remaining.length ? '' : 'disabled'}>开启所选（${remaining.length}）</button></div></div>
+      <div class="list">${rows.map(row => `<label class="entry">
+        <span><input type="checkbox" data-recall-id="${row.id}" ${recall.chosen.has(row.id) ? 'checked' : ''} ${row.value ? 'disabled' : ''}>
+        #${row.id}　${esc(row.name)}</span>
+        <small>${recall.changed.has(row.id) ? '对比时由 OFF 变为 ON' : galleryName.test(row.name) ? '名称匹配' : '手动查找'} · ${row.value ? 'ON' : 'OFF'}</small></label>`).join('') ||
+        '<p class="empty">未找到匹配开关。可以搜索已知编号，或用上方的状态对比查找。</p>'}</div>
+      <p class="hint">这里仅写入当前游戏的开关。用变量判断解锁的游戏，可到“变量 &amp; 开关”核对已知条件；独立鉴赏存档需要按游戏适配。</p>
+      </details></section>`;
+  }
+
+  async function recallAction(action) {
+    if (!state || !recall.connection) return;
+    const switches = state.switches;
+    if (action === 'baseline') {
+      recall.before = new Set(switches.filter(row => !row.value).map(row => row.id));
+      recall.changed.clear();
+      note('已记录当前开关状态');
+    } else if (action === 'compare' && recall.before) {
+      recall.changed = new Set(switches.filter(row => row.value && recall.before.has(row.id)).map(row => row.id));
+      search = '';
+      note('发现 ' + recall.changed.size + ' 个由 OFF 变为 ON 的开关');
+    } else if (action === 'select') {
+      recallRows().filter(row => !row.value).forEach(row => recall.chosen.add(row.id));
+    } else if (action === 'clear') {
+      recall.chosen.clear();
+    } else if (action === 'apply' || action === 'auto') {
+      const ids = switches.filter(action === 'auto' ? autoRecall : row => !row.value && recall.chosen.has(row.id)).map(row => row.id);
+      if (!ids.length || action !== 'auto' && !confirm('将为「' + selectedGame().name + '」开启所选的 ' + ids.length + ' 个开关。已另存并核对编号？')) return;
+      const current = recall;
+      try {
+        await api('/api/games/' + selected + '/recollection', 'POST', { ids, connection: current.connection });
+        if (current !== recall) return;
+        recall.applied = ids;
+        recall.chosen.clear();
+        note('请求已提交，等待游戏回报开关状态。');
+      } catch (error) { note(error.message, true); }
+    }
+    render();
+  }
+
+  function renderPanel() {
+    if (!settings) return '';
+    if (tab === 'quick') return `<div class="grid">${toggles.map(([key,label,tip])=>`<div class="card switchcard"><div><strong>${label}</strong><p>${tip}</p></div><button class="toggle ${settings[key]?'on':''}" data-toggle="${key}" aria-pressed="${!!settings[key]}" aria-label="切换${label}"></button></div>`).join('')}</div><div class="box rates"><h3>倍率</h3>${rateNames.map(([key,label])=>`<div class="rate"><label for="${key}">${label}</label><input id="${key}" type="range" min="0.1" max="10" step="0.1" value="${Math.min(10,Number(settings[key]))}" data-rate="${key}"><input type="number" min="0.1" max="100" step="0.1" value="${Number(settings[key])}" data-rate-number="${key}" title="可输入 0.1 到 100"><span>×</span></div>`).join('')}</div>`;
+    if (!state) return '<div class="empty">游戏连接后显示实时数据。</div>';
+    if (tab === 'recall') return recallPanel();
+    if (tab === 'actors') {
+      const actor = state.actors.find(a => a.id === actorId) || state.actors[0];
+      if (actor) actorId = actor.id;
+      return `<div class="box"><div class="section"><h2>金币</h2><div class="row"><input type="number" id="gold" value="${state.gold}" min="0" step="1"><button data-set="gold" class="primary">写入</button></div></div><div class="section"><h2>队伍</h2><button data-command="heal" class="primary">全队满血满蓝</button></div><div class="selectrow"><label>角色</label><select id="actorSelect">${state.actors.map(a=>`<option value="${a.id}" ${a.id===actorId?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>${actor?`<div class="statgrid">${statNames.map(([field,label])=>{const val=field.startsWith('param')?actor.params[Number(field.slice(5))]:actor[field];return `<div class="stat"><label>${label}</label><input type="number" step="1" value="${val}" data-stat="${field}" data-actor="${actor.id}"></div>`}).join('')}</div>`:'<p class="muted">当前队伍没有角色。</p>'}</div>`;
+    }
+    if (tab === 'items') {
+      const data = kind==='item'?state.items:kind==='weapon'?state.weapons:state.armors;
+      const filtered = data.filter(x => `${x.id} ${x.name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).slice(0,300);
+      return `<div class="section"><h2>物品 / 武器 / 防具</h2><select id="kind"><option value="item" ${kind==='item'?'selected':''}>物品</option><option value="weapon" ${kind==='weapon'?'selected':''}>武器</option><option value="armor" ${kind==='armor'?'selected':''}>防具</option></select></div><input class="search" id="search" placeholder="搜索名称或 ID，支持中文 / 日文" value="${esc(search)}"><div class="list">${filtered.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><div class="actions"><input type="number" min="0" max="9999" step="1" value="${state.inventory[kind][x.id]||0}" data-item-set="${x.id}" title="输入目标数量后按回车"><button data-add="${x.id}" data-amount="1">+1</button><button data-add="${x.id}" data-amount="10">+10</button><button data-add="${x.id}" data-amount="99">+99</button><button data-add="${x.id}" data-amount="999">+999</button></div></div>`).join('')||'<div class="empty">没有匹配结果。</div>'}</div>${data.length>300?'<p class="hint">最多显示 300 条；输入名称可继续筛选。</p>':''}`;
+    }
+    if (tab === 'variables') {
+      const query = search.toLocaleLowerCase();
+      const vars = state.variables.filter(x=>`${x.id} ${x.name}`.toLocaleLowerCase().includes(query)).slice(0,200);
+      const switches = state.switches.filter(x=>`${x.id} ${x.name}`.toLocaleLowerCase().includes(query)).slice(0,200);
+      return `<div class="section"><h2>变量 & 开关搜索器</h2><button data-command="switchAll" data-value="true">全部开关设为 ON</button></div><input class="search" id="search" placeholder="搜索名称或 ID，支持中文 / 日文" value="${esc(search)}"><div class="grid"><div class="box"><h3>变量 (${state.variables.length})</h3><div class="list">${vars.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><div class="actions"><input type="number" step="any" value="${typeof x.value==='number'?x.value:0}" data-var="${x.id}" title="输入数值后按回车"><button data-lock="${x.id}" class="${settings.locks && settings.locks[x.id]!==undefined?'primary':''}">${settings.locks && settings.locks[x.id]!==undefined?'已锁定':'锁定'}</button></div></div>`).join('')||'<p class="muted">没有匹配变量。</p>'}</div></div><div class="box"><h3>开关 (${state.switches.length})</h3><div class="list">${switches.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><button data-switch="${x.id}" data-value="${!x.value}" class="${x.value?'primary':''}">${x.value?'ON':'OFF'}</button></div>`).join('')||'<p class="muted">没有匹配开关。</p>'}</div></div></div>`;
+    }
+    if (tab === 'maps') return `<div class="box"><h3>地图列表 (${state.maps.length})</h3><div class="list">${state.maps.map(m=>`<div class="entry"><span class="name"><small>#${m.id}</small>${esc(m.name)} ${m.id===state.mapId?'· 当前地图':''}</span></div>`).join('')}</div></div>`;
+    return '';
+  }
+  async function postAction(action) {
+    try {
+      await api(`/api/games/${selected}/${action}`,'POST');
+      if (action==='remove') { selected = ''; home(); }
+      if (action==='launch') localStorage.setItem('last-'+selected,Date.now());
+      note({mount:'桥接已挂载。',unmount:'已从备份还原。',launch:'游戏已启动。',remove:'已移出游戏库。'}[action]);
+      await loadGames();
+    } catch (e) { note(e.message,true); }
+  }
+  async function command(value) {
+    try { await api(`/api/games/${selected}/command`,'POST',value); setTimeout(loadState,350); }
+    catch (e) { note(e.message,true); }
+  }
+  async function saveSettings() {
+    try { const result=await api(`/api/games/${selected}/settings`,'POST',settings); settings=result.settings; }
+    catch(e){note(e.message,true);}
+  }
+  $('#addGame').onclick = async () => {
+    const add = $('#addGame');
+    if (add.disabled) return;
+    add.disabled = true;
+    add.textContent = '正在选择…';
+    try {
+      const picked = await api('/api/pick-folder','POST');
+      if (!picked.path) return;
+      let result = await api('/api/games','POST',{path:picked.path});
+      if (result.offerLaunchOnly) {
+        if (!window.confirm('此目录未识别为 RPG Maker MV/MZ。添加到游戏库并使用离线 JSON 存档编辑器？')) return;
+        result = await api('/api/games','POST',{path:picked.path,launchOnly:true});
+      }
+      selected = result.game.id; localStorage.setItem('agySelected',selected); tab='quick'; search='';
+      home(); await loadGames(); note('游戏已添加。');
+    } catch (e) { note(e.message,true); }
+    finally { add.disabled = false; add.textContent = '＋ 添加游戏'; }
+  };
+  $('#content').addEventListener('toggle', e => { if (e.target.id === 'advancedRecall') recall.advanced = e.target.open; }, true);
+  $('#content').onclick = e => {
+    const t=e.target.closest('button'); if(!t)return;
+    if(t.dataset.recall){recallAction(t.dataset.recall);return;}
+    if(t.dataset.tab){tab=t.dataset.tab;search='';render();return;}
+    if(t.dataset.action){postAction(t.dataset.action);return;}
+    if(t.dataset.toggle){settings[t.dataset.toggle]=!settings[t.dataset.toggle];saveSettings();render();return;}
+    if(t.dataset.set==='gold'){command({type:'gold',value:Number($('#gold').value)});return;}
+    if(t.dataset.command==='heal'){command({type:'heal'});return;}
+    if(t.dataset.command==='switchAll'){command({type:'switchAll',value:true});return;}
+    if(t.dataset.add){command({type:'item',kind,id:Number(t.dataset.add),amount:Number(t.dataset.amount)});return;}
+    if(t.dataset.switch){command({type:'switch',id:Number(t.dataset.switch),value:t.dataset.value==='true'});return;}
+    if(t.dataset.lock){const id=t.dataset.lock;settings.locks ||= {};if(settings.locks[id]!==undefined)delete settings.locks[id];else settings.locks[id]=Number(document.querySelector(`[data-var="${id}"]`).value);saveSettings();render();}
+  };
+  function sendNumber(t) {
+    if (t.value === '' || !Number.isFinite(Number(t.value))) return;
+    if (t.id==='gold') command({type:'gold',value:Number(t.value)});
+    else if(t.dataset.stat) command({type:'actor',id:Number(t.dataset.actor),field:t.dataset.stat,value:Number(t.value)});
+    else if(t.dataset.itemSet) command({type:'item',kind,id:Number(t.dataset.itemSet),mode:'set',amount:Number(t.value)});
+    else if(t.dataset.var){const id=t.dataset.var;const value=Number(t.value);if(settings.locks && settings.locks[id]!==undefined){settings.locks[id]=value;saveSettings();}command({type:'variable',id:Number(id),value});}
+    else if(t.dataset.rateNumber){const value=Number(t.value);if(value<0.1||value>100)return;settings[t.dataset.rateNumber]=value;const slider=document.querySelector(`[data-rate="${t.dataset.rateNumber}"]`);if(slider)slider.value=Math.min(10,value);saveSettings();}
+  }
+  $('#content').onchange = e => {
+    const t=e.target;
+    if(t.dataset.recallId){const id=Number(t.dataset.recallId);if(t.checked)recall.chosen.add(id);else recall.chosen.delete(id);render();return;}
+    if(t.id==='actorSelect'){actorId=Number(t.value);render();return;}
+    if(t.id==='kind'){kind=t.value;search='';render();return;}
+    clearTimeout(t._agyTimer);
+    sendNumber(t);
+  };
+  $('#content').oninput = e => {
+    const t=e.target;
+    if(t.id==='search'){
+      search=t.value;
+      const start=t.selectionStart;
+      $('#panel').innerHTML=renderPanel();
+      const input=$('#search');input.focus();input.setSelectionRange(start,start);return;
+    }
+    if(t.dataset.rate){settings[t.dataset.rate]=Number(t.value);const number=document.querySelector(`[data-rate-number="${t.dataset.rate}"]`);if(number)number.value=t.value;clearTimeout(editTimer);editTimer=setTimeout(saveSettings,150);return;}
+    if(t.dataset.field !== undefined)return;
+    if(t.type==='number'){clearTimeout(t._agyTimer);t._agyTimer=setTimeout(()=>sendNumber(t),280);}
+  };
+  loadGames().catch(e=>note(e.message,true));
+  setInterval(() => { if($('#library').hidden && selected && !selectedGame()?.launchOnly)loadState(); }, 1100);
+  setInterval(() => { api('/api/games').then(r=>{games=r.games;renderGames();}).catch(()=>{}); }, 4000);
+})();
+</script>
+</body>
+</html>
