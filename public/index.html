@@ -202,14 +202,20 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
     const body = ['游戏名称：' + (game ? game.name : ''), '引擎：' + (game ? game.engine : ''),
       '游戏版本：', '哪项修改没有生效：', '操作步骤和实际结果：'].join('\r\n');
     $('#feedbackMail').href = 'mailto:2196618702@qq.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-    $('#games').innerHTML = games.length ? games.map(g => `<button class="game ${g.id===selected?'active':''}" data-game="${esc(g.id)}"><span class="game-name">${esc(g.name)}</span><span class="game-meta"><i class="dot ${g.connected?'on':''}"></i>${esc(g.engine)} · ${g.connected?'已连接':g.installed?'已挂载':'未挂载'}</span></button>`).join('') : '<div class="empty">还没有游戏。点击上方添加。</div>';
+    $('#games').innerHTML = games.length ? games.map(g => `<button class="game ${g.id===selected?'active':''}" data-game="${esc(g.id)}"><span class="game-name">${esc(g.name)}</span><span class="game-meta"><i class="dot ${g.connected?'on':''}"></i>${esc(g.engine)} · ${g.launchOnly?'仅启动':g.connected?'已连接':g.installed?'已挂载':'未挂载'}</span></button>`).join('') : '<div class="empty">还没有游戏。点击上方添加。</div>';
   }
   function selectedGame() { return games.find(g => g.id === selected); }
   function render() {
     const g = selectedGame();
     if (!g) {
-      $('#content').innerHTML = '<div class="welcome"><h2>添加你的第一款游戏</h2><p>选择 RPG Maker MV 或 MZ 游戏的根目录。</p><button type="button" class="primary" id="firstGame">＋ 添加游戏</button></div>';
+      $('#content').innerHTML = '<div class="welcome"><h2>添加你的第一款游戏</h2><p>选择游戏主程序所在的文件夹。</p><button type="button" class="primary" id="firstGame">＋ 添加游戏</button></div>';
       $('#firstGame').onclick = () => $('#addGame').click();
+      return;
+    }
+    if (g.launchOnly) {
+      $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div></div>
+      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="remove" class="danger">移出列表</button></div>
+      <div class="notice">此游戏目前仅支持从游戏库启动。</div>`;
       return;
     }
     $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div><span id="connection" class="status ${g.connected?'on':''}">${g.connected?'● 已连接':'○ 未连接'}</span>${pals}</div>
@@ -334,7 +340,11 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
     try {
       const picked = await api('/api/pick-folder','POST');
       if (!picked.path) return;
-      const result = await api('/api/games','POST',{path:picked.path});
+      let result = await api('/api/games','POST',{path:picked.path});
+      if (result.offerLaunchOnly) {
+        if (!window.confirm('此目录未识别为 RPG Maker MV/MZ。要添加为仅启动的游戏吗？请选择游戏主程序所在的文件夹。')) return;
+        result = await api('/api/games','POST',{path:picked.path,launchOnly:true});
+      }
       selected = result.game.id; localStorage.setItem('agySelected',selected); tab='quick'; search='';
       await loadGames(); note('游戏已添加。');
     } catch (e) { note(e.message,true); }

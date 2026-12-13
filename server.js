@@ -54,7 +54,7 @@ function gameFiles(dir, detectNested = false) {
     if (matches.length === 1) return matches[0];
     if (matches.length > 1) throw new Error('此目录下有多个游戏，请选择要添加的游戏文件夹。');
   }
-  throw new Error('未找到 RPG Maker MV/MZ 游戏。请选择包含 Game.exe 的游戏文件夹。');
+  throw new Error('未找到 RPG Maker MV/MZ 游戏。请选择游戏主程序所在的文件夹。');
 }
 function findGameRoot(root) {
   for (const [engine, sub] of [['MZ', 'js'], ['MV', path.join('www', 'js')]]) {
@@ -66,6 +66,7 @@ function findGameRoot(root) {
   }
 }
 function installed(game) {
+  if (game.launchOnly) return false;
   try { return fs.readFileSync(path.join(gameFiles(game.dir).js, 'plugins.js'), 'utf8').includes('AGY_TrainerBridge'); }
   catch { return false; }
 }
@@ -136,7 +137,8 @@ function unmount(game) {
   queues.delete(game.id);
 }
 function gameExecutable(root) {
-  const helpers = new Set(['notification_helper.exe', 'crashpad_handler.exe', 'nacl_helper.exe']);
+  const helpers = new Set(['notification_helper.exe', 'crashpad_handler.exe', 'nacl_helper.exe',
+    'unitycrashhandler64.exe', 'unitycrashhandler32.exe']);
   const files = fs.readdirSync(root, { withFileTypes: true })
     .filter(entry => entry.isFile() && /\.exe$/i.test(entry.name))
     .map(entry => entry.name);
@@ -149,7 +151,7 @@ function gameExecutable(root) {
   throw new Error('无法确定游戏主程序。请从游戏目录手动启动游戏，挂载完成后仍可连接修改器。');
 }
 async function launch(game) {
-  const root = gameFiles(game.dir).root;
+  const root = game.launchOnly ? game.dir : gameFiles(game.dir).root;
   const child = spawn(path.join(root, gameExecutable(root)), [], { cwd: root, detached: true, stdio: 'ignore' });
   await new Promise((resolve, reject) => {
     child.once('spawn', resolve);
@@ -209,7 +211,7 @@ public static class PickerFocus {
       $focus.Interval = 75
       $focus.add_Tick({ if ([DateTime]::UtcNow -gt $deadline -or [PickerFocus]::Activate($owner.Handle)) { $focus.Stop() } })
       $focus.Start()
-      $dialog.Description = '选择 RPG Maker MV / MZ 游戏目录'
+    $dialog.Description = '选择游戏主程序所在的文件夹'
       if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::Write($dialog.SelectedPath) }
     } finally { $focus.Dispose(); $dialog.Dispose(); $owner.Dispose() }
   `;
@@ -282,10 +284,25 @@ async function handler(req, res) {
     if (req.method === 'POST' && url.pathname === '/api/games') {
       const input = await bodyJson(req);
       if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('请选择游戏目录。');
-      const found = gameFiles(input.path.trim(), true);
+      let found;
+      if (input.launchOnly === true) {
+        const root = path.resolve(input.path.trim());
+        if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('游戏目录不存在。');
+        const exe = gameExecutable(root);
+        const unity = fs.existsSync(path.join(root, 'UnityPlayer.dll')) &&
+          fs.existsSync(path.join(root, path.basename(exe, path.extname(exe)) + '_Data'));
+        found = { root, name: path.basename(root), engine: unity ? 'Unity' : 'Windows', launchOnly: true };
+      } else {
+        try { found = gameFiles(input.path.trim(), true); }
+        catch (error) {
+          if (!error.message.startsWith('未找到 RPG Maker')) throw error;
+          return send(res, 200, { offerLaunchOnly: true });
+        }
+      }
       const existing = games.find(g => g.dir.toLowerCase() === found.root.toLowerCase());
       if (existing) return send(res, 200, { game: publicGame(existing) });
       const game = { id: crypto.randomUUID(), dir: found.root, name: found.name, engine: found.engine };
+      if (found.launchOnly) game.launchOnly = true;
       games.push(game);
       writeJson(GAMES_FILE, games);
       writeJson(configFile(game.id), defaults);
@@ -294,6 +311,8 @@ async function handler(req, res) {
     if (parts[0] === 'api' && parts[1] === 'games' && parts[2] && parts[3]) {
       const game = requireGame(parts[2]);
       const action = parts[3];
+      if (game.launchOnly && !['state','launch','remove'].includes(action))
+        throw new Error('此游戏目前仅支持启动。');
       if (req.method === 'GET' && action === 'state') {
         const s = sessions.get(game.id);
         return send(res, 200, { game: publicGame(game), settings: settingsFor(game.id), connection: s?.connection, state: s && Date.now()-s.lastSeen<5000 ? s.snapshot : null });

@@ -10,7 +10,7 @@ class Standalone {
     static int Main() {
         try {
             var data = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "AGYTrainer");
-            var folder = Path.Combine(data, "Community-1.2.2");
+            var folder = Path.Combine(data, "Community-1.2.3");
             if (!Directory.Exists(folder)) {
                 Directory.CreateDirectory(data);
                 var temp = Directory.CreateDirectory(Path.Combine(data, Guid.NewGuid().ToString("N"))).FullName;
