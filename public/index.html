@@ -202,7 +202,7 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
     const body = ['游戏名称：' + (game ? game.name : ''), '引擎：' + (game ? game.engine : ''),
       '游戏版本：', '哪项修改没有生效：', '操作步骤和实际结果：'].join('\r\n');
     $('#feedbackMail').href = 'mailto:2196618702@qq.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-    $('#games').innerHTML = games.length ? games.map(g => `<button class="game ${g.id===selected?'active':''}" data-game="${esc(g.id)}"><span class="game-name">${esc(g.name)}</span><span class="game-meta"><i class="dot ${g.connected?'on':''}"></i>${esc(g.engine)} · ${g.launchOnly?'仅启动':g.connected?'已连接':g.installed?'已挂载':'未挂载'}</span></button>`).join('') : '<div class="empty">还没有游戏。点击上方添加。</div>';
+    $('#games').innerHTML = games.length ? games.map(g => `<button class="game ${g.id===selected?'active':''}" data-game="${esc(g.id)}"><span class="game-name">${esc(g.name)}</span><span class="game-meta"><i class="dot ${g.connected?'on':''}"></i>${esc(g.engine)} · ${g.launchOnly?'离线存档':g.connected?'已连接':g.installed?'已挂载':'未挂载'}</span></button>`).join('') : '<div class="empty">还没有游戏。点击上方添加。</div>';
   }
   function selectedGame() { return games.find(g => g.id === selected); }
   function render() {
@@ -215,7 +215,14 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
     if (g.launchOnly) {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div></div>
       <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="remove" class="danger">移出列表</button></div>
-      <div class="notice">此游戏目前仅支持从游戏库启动。</div>`;
+      <div class="notice">关闭游戏后选择 UTF-8 明文 JSON 存档，修改后导出副本。请先备份原档，再按原文件名替换并读档。加密、二进制和带校验的存档暂不支持。</div>
+      <section class="box"><div class="section"><h2>离线存档修改</h2>
+      <select id="profile"><option value="act">ACT · 动作</option><option value="rpg">RPG · 角色扮演</option></select></div>
+      <input type="file" id="saveFile"><p id="saveStatus" role="status"></p>
+      <input class="search" id="fieldSearch" placeholder="搜索字段名（留空显示全部）">
+      <button id="exportSave" class="primary" disabled>导出修改副本</button>
+      <div id="saveFields" class="list"></div></section>`;
+      setupEditor(g);
       return;
     }
     $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div><span id="connection" class="status ${g.connected?'on':''}">${g.connected?'● 已连接':'○ 未连接'}</span>${pals}</div>
@@ -223,6 +230,83 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
       ${!g.installed?'<div class="notice">尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。</div>':!g.connected?'<div class="notice">等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。</div>':''}
       <nav class="tabs">${[['quick','快捷开关'],['actors','角色 & 金币'],['items','物品 / 装备'],['variables','变量 & 开关'],['recall','回想解锁'],['maps','地图']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</nav><div id="panel">${renderPanel()}</div>`;
   }
+  function setupEditor(game) {
+    const profile = $('#profile');
+    const key = 'agyProfile-' + game.id;
+    profile.value = localStorage.getItem(key) || 'act';
+    const list = $('#saveFields'), status = $('#saveStatus'), file = $('#saveFile');
+    const output = $('#exportSave'), searchBox = $('#fieldSearch');
+    let data, fields = [], filename;
+    const labels = {
+      act: {hp:'生命',health:'生命',stamina:'体力',energy:'能量',ammo:'弹药',lives:'剩余生命',damage:'伤害',speed:'速度',attack:'攻击',defense:'防御'},
+      rpg: {gold:'金币',money:'金钱',coins:'金币',level:'等级',exp:'经验',xp:'经验',hp:'生命',mp:'魔力',skillpoints:'技能点'}
+    };
+    function collect(obj, path, depth) {
+      if (depth > 64) throw Error('存档嵌套过深。');
+      for (const [name, value] of Object.entries(obj)) {
+        const full = path ? path + '.' + name : name;
+        if (value && typeof value === 'object') collect(value, full, depth + 1);
+        if (typeof value === 'number') {
+          if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) throw Error('存档含超出精度的数字，无法安全导出。');
+          fields.push({obj,name,full});
+        }
+      }
+    }
+    function showFields() {
+      const names = labels[profile.value];
+      const query = searchBox.value.trim().toLowerCase();
+      const results = fields.map((f,index) => {
+        const name = f.name.replace(/_/g,'').toLowerCase();
+        return { ...f, index, label: Object.hasOwn(names,name) ? names[name] : '' };
+      }).filter(f => (f.full + f.label).toLowerCase().includes(query));
+      results.sort((a,b) => Number(!!b.label)-Number(!!a.label));
+      list.innerHTML = results.slice(0,200).map(f => `<label class="entry"><span class="name">${esc(f.label)} ${esc(f.full)}</span><input type="number" step="any" data-field="${f.index}" value="${f.obj[f.name]}"></label>`).join('');
+      status.textContent = filename ? filename + ' · 匹配 ' + results.length + ' 项，当前面板常用字段优先显示' + (results.length>200?'，请搜索缩小范围':'') : '请先选择存档';
+    }
+    profile.onchange = () => { localStorage.setItem(key,profile.value); showFields(); };
+    searchBox.oninput = showFields;
+    list.oninput = e => {
+      const input = e.target, f = fields[input.dataset.field];
+      if (!f) return;
+      const value = input.valueAsNumber;
+      const valid = Number.isFinite(value) && Math.abs(value)<=Number.MAX_SAFE_INTEGER;
+      if (valid) f.obj[f.name] = value;
+      input.setCustomValidity(valid?'':'请输入有效数字');
+      output.disabled = !!list.querySelector(':invalid');
+    };
+    list.onchange = e => { if (!e.target.validity.valid) { showFields(); output.disabled = false; } };
+    file.onchange = async () => {
+      const source = file.files[0];
+      fields = []; filename = ''; output.disabled = true; list.replaceChildren();
+      if (!source) return;
+      try {
+        if (source.size > 8*1024*1024) throw Error('请选择 8 MB 以内的存档。');
+        const raw = await source.arrayBuffer();
+        if (file.files[0] !== source) return;
+        data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
+        if (!data || typeof data !== 'object') throw Error();
+        collect(data,'',0);
+        filename = source.name; searchBox.value = ''; showFields(); output.disabled = !fields.length;
+      } catch (err) {
+        fields = [];
+        status.textContent = err.message.endsWith('。') ? err.message : '读取失败，请选择 UTF-8 明文 JSON 存档。';
+      }
+    };
+    output.onclick = () => {
+      const a = document.createElement('a');
+      a.download = 'AGY-' + filename.replace(/\.[^.]+$/,'') + '.json';
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    };
+  }
+
+  function autoRecall(row) {
+    const name = row.name.trim();
+    return !row.value && /回想|回忆|回憶|鉴赏|鑑賞|ギャラリー|gallery|recollection|cg/i.test(name)
+      && /解锁|解鎖|解放|開放|开放|unlock|閲覧済|已观看/i.test(name)
+      && !/禁止|取消|关闭|关掉|失效|重置|播放|进入|退出|离开|未解|不可|条件|判定|中止|解除|disable|reset|locked(?!.*unlock)|playing/i.test(name.replace(/unlocked/ig,''));
+  }
+
   function newRecall(connection) {
     return { connection, chosen: new Set(), before: null, changed: new Set(), applied: [] };
   }
@@ -242,7 +326,12 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
     const enabled = new Set(state.switches.filter(row => row.value).map(row => row.id));
     const remaining = [...recall.chosen].filter(id => !enabled.has(id));
     const confirmed = recall.applied.filter(id => enabled.has(id)).length;
+    const count = state.switches.filter(autoRecall).length;
     return `<section class="box"><h3>回想解锁</h3>
+      <button class="primary" data-recall="auto" ${count ? '' : 'disabled'}>一键解锁回想（${count}）</button>
+      <p class="hint">${count ? '仅开启名称明确指向解锁的开关，建议先另存。' : '没有识别到待开启的解锁开关。独立画廊存档需单独适配。'}</p>
+      ${recall.applied.length ? '<p role="status">游戏已回报开启 ' + confirmed + ' / ' + recall.applied.length + ' 项，请重新进入回想室查看。</p>' : ''}
+      <details id="advancedRecall" ${recall.advanced?'open':''}><summary>手动查找与对比</summary>
       <p>先另存到新档。核对名称和编号，只勾选用于解锁回想的开关；“回想播放中”“离开回想室”等也可能命中。</p>
       <div class="row"><button data-recall="baseline">记录当前状态</button>
       <button data-recall="compare" ${recall.before ? '' : 'disabled'}>对比变化</button></div>
@@ -252,14 +341,13 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
       <button data-recall="select" ${available.length ? '' : 'disabled'}>勾选当前未开启项</button>
       <button data-recall="clear" ${recall.chosen.size ? '' : 'disabled'}>清空选择</button>
       <button class="primary" data-recall="apply" ${remaining.length ? '' : 'disabled'}>开启所选（${remaining.length}）</button></div></div>
-      ${recall.applied.length ? '<p role="status">游戏已回报开启 ' + confirmed + ' / ' + recall.applied.length + ' 项。请重新进入回想室查看实际解锁结果。</p>' : ''}
       <div class="list">${rows.map(row => `<label class="entry">
         <span><input type="checkbox" data-recall-id="${row.id}" ${recall.chosen.has(row.id) ? 'checked' : ''} ${row.value ? 'disabled' : ''}>
         #${row.id}　${esc(row.name)}</span>
         <small>${recall.changed.has(row.id) ? '对比时由 OFF 变为 ON' : galleryName.test(row.name) ? '名称匹配' : '手动查找'} · ${row.value ? 'ON' : 'OFF'}</small></label>`).join('') ||
         '<p class="empty">未找到匹配开关。可以搜索已知编号，或用上方的状态对比查找。</p>'}</div>
       <p class="hint">这里仅写入当前游戏的开关。用变量判断解锁的游戏，可到“变量 &amp; 开关”核对已知条件；独立鉴赏存档需要按游戏适配。</p>
-      </section>`;
+      </details></section>`;
   }
 
   async function recallAction(action) {
@@ -277,9 +365,9 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
       recallRows().filter(row => !row.value).forEach(row => recall.chosen.add(row.id));
     } else if (action === 'clear') {
       recall.chosen.clear();
-    } else if (action === 'apply') {
-      const ids = switches.filter(row => !row.value && recall.chosen.has(row.id)).map(row => row.id);
-      if (!ids.length || !confirm('将为「' + selectedGame().name + '」开启所选的 ' + ids.length + ' 个开关。已另存并核对编号？')) return;
+    } else if (action === 'apply' || action === 'auto') {
+      const ids = switches.filter(action === 'auto' ? autoRecall : row => !row.value && recall.chosen.has(row.id)).map(row => row.id);
+      if (!ids.length || action !== 'auto' && !confirm('将为「' + selectedGame().name + '」开启所选的 ' + ids.length + ' 个开关。已另存并核对编号？')) return;
       const current = recall;
       try {
         await api('/api/games/' + selected + '/recollection', 'POST', { ids, connection: current.connection });
@@ -342,7 +430,7 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
       if (!picked.path) return;
       let result = await api('/api/games','POST',{path:picked.path});
       if (result.offerLaunchOnly) {
-        if (!window.confirm('此目录未识别为 RPG Maker MV/MZ。要添加为仅启动的游戏吗？请选择游戏主程序所在的文件夹。')) return;
+        if (!window.confirm('此目录未识别为 RPG Maker MV/MZ。添加到游戏库并使用离线 JSON 存档编辑器？')) return;
         result = await api('/api/games','POST',{path:picked.path,launchOnly:true});
       }
       selected = result.game.id; localStorage.setItem('agySelected',selected); tab='quick'; search='';
@@ -351,6 +439,7 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
     finally { add.disabled = false; add.textContent = '＋ 添加游戏'; }
   };
   $('#games').onclick = e => { const target=e.target.closest('[data-game]'); if(!target)return;selected=target.dataset.game;state=null;settings=null;recall=newRecall(null);render();localStorage.setItem('agySelected',selected);tab='quick';search='';loadState(); };
+  $('#content').addEventListener('toggle', e => { if (e.target.id === 'advancedRecall') recall.advanced = e.target.open; }, true);
   $('#content').onclick = e => {
     const t=e.target.closest('button'); if(!t)return;
     if(t.dataset.recall){recallAction(t.dataset.recall);return;}
@@ -389,10 +478,11 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--ink) }
       const input=$('#search');input.focus();input.setSelectionRange(start,start);return;
     }
     if(t.dataset.rate){settings[t.dataset.rate]=Number(t.value);const number=document.querySelector(`[data-rate-number="${t.dataset.rate}"]`);if(number)number.value=t.value;clearTimeout(editTimer);editTimer=setTimeout(saveSettings,150);return;}
+    if(t.dataset.field !== undefined)return;
     if(t.type==='number'){clearTimeout(t._agyTimer);t._agyTimer=setTimeout(()=>sendNumber(t),280);}
   };
   loadGames().catch(e=>note(e.message,true));
-  setInterval(() => { if(selected)loadState(); }, 1100);
+  setInterval(() => { if(selected && !selectedGame()?.launchOnly)loadState(); }, 1100);
   setInterval(() => { api('/api/games').then(r=>{games=r.games;renderGames();}).catch(()=>{}); }, 4000);
 })();
 </script>
