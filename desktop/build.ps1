@@ -24,5 +24,5 @@ foreach($name in @('AGYBox.exe','AGYNumbers.exe','node.exe','LICENSE','Node-LICE
 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $base $name),$name)
 }
 }finally{$zip.Dispose();$stream.Dispose()}
-& $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$ico" "/out:$out\AGY-Box-2.0-beta6-Setup.exe" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:$payload,payload" "$base\Setup.cs"
+& $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$ico" "/out:$out\AGY-Box-2.0-beta7.1-Setup.exe" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:$payload,payload" "$base\Setup.cs"
 if($LASTEXITCODE){throw 'compile setup'}

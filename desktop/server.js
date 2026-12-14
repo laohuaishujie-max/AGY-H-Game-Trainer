@@ -297,12 +297,26 @@ async function handler(req, res) {
       if (!feedbackUrl) return send(res,200,{received:false});
       const endpoint = new URL(feedbackUrl);
       if (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && endpoint.hostname === '127.0.0.1')) throw Error('反馈地址无效');
-      const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({game,engine,version,description,image}),signal:AbortSignal.timeout(15000),redirect:'error'});
-      if (response.status === 429) return send(res,200,{limited:true});
-      if (!response.ok) throw Error('反馈未确认');
-      const result = await response.json();
-      if (result.received !== true || typeof result.id !== 'string' || !result.id) throw Error('反馈未确认');
+      const body=JSON.stringify({game,engine,version,description,image});
+      if(Buffer.byteLength(body)>3600000)throw Error('反馈内容过大，请减少截图。');
+      let response;
+      try{
+        response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+          body,signal:AbortSignal.timeout(45000),redirect:'error'});
+      }catch(e){
+        const code=e.cause?.code || e.name;
+        if(/TIMEOUT/i.test(code))throw Error('等待反馈服务超时，尚未确认是否收到。请稍后再试。');
+        if(['ENOTFOUND','EAI_AGAIN'].includes(code))throw Error('无法解析反馈服务域名，其他网站正常也可能出现此情况。');
+        if(/CERT|TLS|SSL/.test(code))throw Error('反馈服务的安全连接验证失败。请检查系统时间。');
+        throw Error('无法连接反馈服务（'+code+'），请稍后再试。');
+      }
+      if(response.status===429)return send(res,200,{limited:true});
+      if(response.status===413)throw Error('服务拒绝了过大的附件，请减少截图。');
+      if(response.status===400)throw Error('服务未接受表单或截图格式，请检查后重试。');
+      if(response.status===403)throw Error('反馈请求被服务端拒绝（HTTP 403）。');
+      if(!response.ok)throw Error('反馈服务暂不可用（HTTP '+response.status+'），请稍后重试。');
+      const result=await response.json().catch(()=>null);
+      if(result?.received!==true || typeof result.id!=='string' || !result.id)throw Error('反馈服务未返回有效回执，无法确认是否收到。');
       return send(res,200,{received:true,id:result.id});
     }
     if (req.method === 'POST' && url.pathname === '/api/scan') {

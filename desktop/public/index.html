@@ -158,7 +158,11 @@ dialog{border:1px solid #ccdcd2;border-radius:22px;color:#193e3b;width:min(640px
 .pay img{max-width:100%;max-height:52vh;border-radius:14px}
 #report{display:grid;gap:11px}#report label{display:grid;gap:5px}
 #report input:not([hidden]),#report textarea{width:100%;border:1px solid #bdcec5;border-radius:10px;background:white;padding:9px;font:inherit;color:inherit;resize:vertical}
-#shot{max-height:120px;max-width:70%;vertical-align:middle}
+#attachment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#attachment div{text-align:center;background:#edf4ee;border-radius:12px;padding:6px}
+#attachment img{display:block;width:100%;height:86px;object-fit:contain}
+#report #attachment button{font-size:12px;padding:4px 10px;margin-top:4px}
+#slotPanel [role=status]:not(:empty){background:#edf4ee;padding:12px;border-radius:10px}
 #attach{border:1px dashed #649888;background:#eef7f1}
 #report button{margin:0;font-size:14px}#result{overflow-wrap:anywhere;color:#865423}
 #mailBox .contact{margin-top:14px}#mailBox .contact-inner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
@@ -175,7 +179,7 @@ html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
 <button id="feedbackBtn"><i>&#xE8BD;</i>问题反馈</button>
 <button id="supportBtn"><i>&#xEB51;</i>赞助作者</button>
 <button id="settingsBtn"><i>&#xE71D;</i>软件设置</button></nav>
-<div class="owner"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 2.0 β6</small></div></div></aside>
+<div class="owner"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 2.0 β7.1</small></div></div></aside>
 <main class="main"><div class="home"><h1>我的游戏<small id="total"></small></h1><div><button id="scanTop">扫描本机</button><button id="addGame" class="primary">＋ 添加游戏</button></div></div>
 <div id="library"><section class="hero" id="hero"></section><div class="listTitle"><h2>全部游戏</h2><select id="order"><option value="recent">按最近游玩排序</option><option value="name">按游戏名称排序</option></select></div><div class="library" id="games"></div></div>
 <div id="content" hidden></div></main></div>
@@ -251,9 +255,9 @@ html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
 修改器版本|Trainer version|アプリのバージョン|앱 버전
 问题描述|Description|問題の詳細|문제 설명
 请描述操作步骤和遇到的问题|What did you do and what happened?|操作手順と症状を記入してください|진행한 단계와 문제를 설명해 주세요
-Ctrl+V 粘贴截图，或点击选择|Paste a screenshot (Ctrl+V) or click to browse|Ctrl+V で画像を貼り付け、またはクリックして選択|Ctrl+V로 스크린샷 붙여넣기 또는 클릭하여 선택
+Ctrl+V 粘贴或多选截图（最多 9 张）|Paste or choose up to 9 images (Ctrl+V)|Ctrl+V または複数選択（最大9枚）|Ctrl+V 또는 여러 장 선택 (최대 9장)
 移除截图|Remove image|画像を削除|이미지 삭제
-提交后，作者可查看表单和截图。Cloudflare 保存 30 天，请先遮挡个人信息。|The author can see your report and screenshot. Cloudflare stores them for 30 days. Hide personal details.|作者が内容と画像を確認できます。Cloudflare に30日間保存されます。個人情報を隠してください。|개발자가 내용과 이미지를 확인할 수 있습니다. Cloudflare에 30일간 저장됩니다. 개인정보를 가려주세요.
+在线提交会自动拼成长图，作者可查看表单和截图。Cloudflare 保存 30 天，请先遮挡个人信息。|Screenshots are combined into one image for the author. Cloudflare stores them for 30 days. Hide personal details.|画像は1枚にまとめて作者に送信します。Cloudflare に30日間保存されます。個人情報を隠してください。|이미지는 한 장으로 합쳐 개발자에게 전송됩니다. Cloudflare에 30일간 저장됩니다. 개인정보를 가려주세요.
 提交反馈|Submit|送信|제출
 导出邮件草稿|Export email draft|メール下書きを保存|메일 초안 저장
 请在邮件客户端打开草稿并发送。|Open the draft in your mail app and send it.|メールアプリで下書きを開いて送信してください。|메일 앱에서 초안을 열고 보내세요.
@@ -503,7 +507,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     $('#total').hidden=true;
     $('#homeBtn').classList.remove('active');
     $('#panelBtn').classList.add('active');
-    render();loadState();
+    render();if(!selectedGame()?.launchOnly)loadState();
   }
   function modal(title,html){
     $('#modalTitle').textContent=title;
@@ -591,7 +595,8 @@ RPG · 角色扮演|RPG|RPG|RPG
     ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
     img.close();
-    const result=canvas.toDataURL('image/jpeg',0.9);
+    let result=canvas.toDataURL('image/jpeg',0.9);
+    if(result.length>3500000)result=canvas.toDataURL('image/jpeg',0.7);
     if(result.length>3500000)throw Error('image');
     return result;
   }
@@ -601,12 +606,12 @@ RPG · 角色扮演|RPG|RPG|RPG
       <small id="offlineReport" hidden>当前版本未接通在线反馈，请导出邮件草稿并发送给作者。</small>
       <label>游戏名称<input id="reportName" list="titles" maxlength="200" required></label>
       <datalist id="titles">${games.map(g=>'<option value="'+esc(g.name)+'"></option>').join('')}</datalist>
-      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="2.0 Beta 6"></label></div>
+      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="2.0 Beta 7.1"></label></div>
       <label>问题描述<textarea id="description" rows="3" maxlength="3000" required placeholder="请描述操作步骤和遇到的问题"></textarea></label>
-      <input type="file" hidden id="screenFile" accept="image/png,image/jpeg,image/webp">
-      <button type="button" id="attach">Ctrl+V 粘贴截图，或点击选择</button>
-      <div id="attachment" hidden><img id="shot" alt="截图"><button type="button" id="discard">移除截图</button></div>
-      <small>提交后，作者可查看表单和截图。Cloudflare 保存 30 天，请先遮挡个人信息。</small>
+      <input type="file" hidden multiple id="screenFile" accept="image/png,image/jpeg,image/webp">
+      <button type="button" id="attach">Ctrl+V 粘贴或多选截图（最多 9 张）</button>
+      <div id="attachment" hidden></div>
+      <small>在线提交会自动拼成长图，作者可查看表单和截图。Cloudflare 保存 30 天，请先遮挡个人信息。</small>
       <div id="result" role="status"></div><div class="row"><button type="submit" id="submitReport" class="primary">提交反馈</button><button type="button" id="draft">导出邮件草稿</button></div>
     </form>`);
     const form=$('#report'),name=$('#reportName'),engine=$('#engine'),result=$('#result'),submit=$('#submitReport');
@@ -617,34 +622,82 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     name.value=current?.name||'';engine.value=current?.engine||'';
     name.oninput=()=>{engine.value=games.find(g=>g.name===name.value)?.engine||'';};
-    let image='', revision=0;
-    async function attach(file){
-      if(!file)return;
-      const id=++revision;
-      submit.disabled=$('#draft').disabled=true;
-      try{
-        const next=await picture(file,1920);
-        if(!form.isConnected||revision!==id)return;
-        image=next;$('#shot').src=image;$('#attachment').hidden=false;result.textContent='';
-      } catch {result.textContent='请选择 16 MB 以内的 PNG、JPG 或 WebP 图片。';}
-      finally {if(revision===id&&form.isConnected)submit.disabled=$('#draft').disabled=false;}
+    const maxImages=9, images=[], draft=$('#draft'), attachBtn=$('#attach'), picker=$('#screenFile'), tray=$('#attachment');
+    let busy=false, sent=false, pending=0;
+    function controls(){
+      submit.disabled=busy||sent||pending>0;
+      draft.disabled=busy||pending>0;
+      attachBtn.disabled=busy||sent||images.length+pending>=maxImages;
+      for(const el of form.querySelectorAll('input,textarea,#attachment button'))el.disabled=busy||sent;
+    }
+    function previews(){
+      tray.replaceChildren();
+      images.forEach((src,i)=>{
+        const card=document.createElement('div'), img=document.createElement('img'), remove=document.createElement('button');
+        img.src=src;img.alt='截图 '+(i+1);
+        remove.type='button';remove.textContent='移除截图';
+        remove.onclick=()=>{images.splice(i,1);result.textContent='';previews();};
+        card.append(img,remove);tray.append(card);
+      });
+      tray.hidden=!images.length;
+      controls();
+    }
+    let queue=Promise.resolve();
+    function attach(files){
+      if(busy||sent)return;
+      result.textContent='';
+      for(const file of files){
+        if(images.length+pending>=maxImages){result.textContent='最多可附 9 张截图，多出的图片未添加。';break;}
+        pending++;controls();
+        queue=queue.then(async()=>{
+          try{if(form.isConnected)images.push(await picture(file,1920));}
+          catch{result.textContent='部分图片未添加，请使用 16 MB 以内的 PNG、JPG 或 WebP。';}
+          finally{pending--;if(form.isConnected)previews();}
+        });
+      }
     }
     $('#modal').onpaste=e=>{
-      const file=e.clipboardData.files[0];
-      if(file && form.isConnected){e.preventDefault();attach(file);}
+      if(e.clipboardData.files.length && form.isConnected){e.preventDefault();attach([...e.clipboardData.files]);}
     };
     $('#modal').onclose=()=>{$('#modal').onpaste=null;form.remove();};
-    $('#attach').onclick=()=>$('#screenFile').click();
-    $('#screenFile').onchange=e=>attach(e.target.files[0]);
-    $('#discard').onclick=()=>{revision++;image='';$('#attachment').hidden=true;$('#shot').removeAttribute('src');$('#screenFile').value='';submit.disabled=$('#draft').disabled=false;};
-    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'2.0 Beta 6',description:$('#description').value.trim(),image};}
+    attachBtn.onclick=()=>picker.click();
+    picker.onchange=()=>{attach([...picker.files]);picker.value='';};
+
+    // The deployed inbox accepts one JPEG. Keep separate images for local previews and email.
+    async function uploadImage(){
+      if(!images.length)return '';
+      if(images.length===1 && images[0].length<3400000)return images[0];
+      const shots=[];
+      for(const src of images){
+        const img=new Image();img.src=src;await img.decode();shots.push(img);
+      }
+      const height=shots.reduce((n,img)=>n+img.height,0);
+      const width=Math.max(...shots.map(img=>img.width));
+      const canvas=document.createElement('canvas');
+      const ctx=canvas.getContext('2d');
+      for(let scale=Math.min(1,8000/height);scale>0.2;scale*=0.8){
+        canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale)+12*(shots.length-1);
+        ctx.fillStyle='#e3eee8';ctx.fillRect(0,0,canvas.width,canvas.height);
+        let y=0;
+        for(const img of shots){
+          const w=Math.round(img.width*scale),h=Math.floor(img.height*scale);
+          ctx.drawImage(img,Math.floor((canvas.width-w)/2),y,w,h);y+=h+12;
+        }
+        for(const quality of [.88,.74,.6]){
+          const url=canvas.toDataURL('image/jpeg',quality);
+          if(url.startsWith('data:image/jpeg;base64,') && url.length<3400000)return url;
+        }
+      }
+      throw Error('截图合计过大，请移除部分图片或导出邮件草稿。');
+    }
+    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'2.0 Beta 7.1',description:$('#description').value.trim()};}
     $('#draft').onclick=()=>{
       if(!form.reportValidity())return;
       const data=report();
       const body=[data.game,data.engine,'AGY Box '+data.version,'',data.description].join('\r\n');
       const boundary=crypto.randomUUID();
       const lines=['To: 2196618702@qq.com','X-Unsent: 1','Subject: AGY Box feedback','MIME-Version: 1.0','Content-Type: multipart/mixed; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: base64','',btoa(unescape(encodeURIComponent(body))).match(/.{1,76}/g).join('\r\n')];
-      if(image)lines.push('--'+boundary,'Content-Type: image/jpeg','Content-Disposition: attachment; filename="screenshot.jpg"','Content-Transfer-Encoding: base64','',image.split(',')[1].match(/.{1,76}/g).join('\r\n'));
+      images.forEach((image,i)=>lines.push('--'+boundary,'Content-Type: image/jpeg','Content-Disposition: attachment; filename="screenshot-'+(i+1)+'.jpg"','Content-Transfer-Encoding: base64','',image.split(',')[1].match(/.{1,76}/g).join('\r\n')));
       lines.push('--'+boundary+'--','');
       const a=document.createElement('a');a.download='AGY-feedback.eml';a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'message/rfc822'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
       result.textContent='请在邮件客户端打开草稿并发送。';
@@ -654,14 +707,18 @@ RPG · 角色扮演|RPG|RPG|RPG
       if(submit.hidden||submit.disabled)return;
       const data=report();
       if(!data.game||!data.engine||!data.description){result.textContent='请填完整。';return;}
-      submit.disabled=true;
+      busy=true;controls();
+      result.textContent='正在提交，请稍候…';
       try{
+        data.image=await uploadImage();
         const reply=await api('/api/feedback','POST',data);
-        if(reply.limited){result.textContent='提交过于频繁，请稍等一分钟再试。';submit.disabled=false;return;}
-        if(!reply.received){result.textContent='接收服务尚未配置，反馈未发送。可导出邮件草稿。';submit.disabled=false;return;}
+        if(reply.limited){result.textContent='提交过于频繁，请稍等一分钟再试。';return;}
+        if(!reply.received){result.textContent='接收服务尚未配置，反馈未发送。可导出邮件草稿。';return;}
+        sent=true;
         result.textContent='已收到反馈 · '+reply.id;
-        form.querySelectorAll('input,textarea,#attach,#discard').forEach(el=>el.disabled=true);
-      } catch {result.textContent='提交未确认，请检查网络或导出邮件草稿。';submit.disabled=false;}
+      } catch(error){
+        result.textContent=(error instanceof TypeError?'无法连接本机服务，请确认魔盒仍在运行。':error.message)+' 可导出邮件草稿，发送给作者。';
+      } finally{busy=false;controls();}
     };
   };
 
@@ -711,8 +768,10 @@ RPG · 角色扮演|RPG|RPG|RPG
   function detectSaves(game,openJSON) {
     const box=$('#detected'), refresh=$('#checkSaves'), route='/api/games/'+game.id+'/offline';
     const labels={Money:'金币',Level:'等级',Exp:'经验',Medal:'勋章',RLMLevel:'RLM 等级',RLMExp:'RLM 经验',RLMWinTokenRemain:'RLM 剩余代币'};
+    let selectedId='';
     async function scan(){
       refresh.disabled=true;
+      box.inert=true;
       try {
         const {files,encrypted,incompatible,limited}=await api(route);
         if(!box.isConnected)return;
@@ -727,8 +786,11 @@ RPG · 角色扮演|RPG|RPG|RPG
         box.innerHTML='<select id="slots" style="max-width:100%"></select><p class="sub" id="sourcePath" style="overflow-wrap:anywhere"></p><div id="slotPanel"></div>';
         const slots=$('#slots'), panel=$('#slotPanel'), sourcePath=$('#sourcePath');
         files.forEach((f,i)=>slots.add(new Option((f.slot?'槽位 '+f.slot+' · ':'')+f.name+'　'+new Date(f.mtime).toLocaleString(),i)));
+        const previous=files.findIndex(f=>f.id===selectedId);
+        if(previous>=0)slots.selectedIndex=previous;
         function select(){
           const f=files[Number(slots.value)];
+          selectedId=f.id;
           sourcePath.textContent=f.folder;
           panel.replaceChildren();
           if(!f.slot){
@@ -761,21 +823,45 @@ RPG · 角色扮演|RPG|RPG|RPG
               values[input.dataset.gd]=input.valueAsNumber;
             }
             if(!Object.keys(values).length){status.textContent='请先修改数值。';return;}
-            const diff=Object.entries(values).map(([k,v])=>labels[k]+' '+f.values[k]+' → '+v).join('\n');
-            if(!confirm('请确认游戏已关闭。备份并修改 '+f.name+'？\n'+diff))return;
+            const inputs=[...panel.querySelectorAll('[data-gd]')];
             save.disabled=refresh.disabled=slots.disabled=true;
+            inputs.forEach(el=>el.disabled=true);
             try{
-              const result=await api(route,'POST',{id:f.id,revision:f.revision,values});
-              f.revision=result.revision;Object.assign(f.values,values);
-              status.textContent='已写入并回读。原档备份在 '+result.backup;
-            }catch(e){status.textContent=e.message;}
-            finally{save.disabled=refresh.disabled=slots.disabled=false;}
+              status.textContent='正在核对最新存档…';
+              const latest=(await api(route)).files.find(x=>x.id===f.id && x.slot===f.slot);
+              if(!panel.isConnected)return;
+              if(!latest || Object.keys(values).some(k=>!Object.hasOwn(latest.values,k)))
+                throw Error('该槽位或字段已变化，未写入。请重新检测。');
+              const changed=Object.keys(values).filter(k=>latest.values[k]!==values[k]);
+              if(!changed.length){status.textContent='存档已是目标数值，请重新检测。';return;}
+              const diff=changed.map(k=>labels[k]+' '+latest.values[k]+' → '+values[k]).join('\n');
+              const warning=latest.revision!==f.revision?'检测到游戏更新了存档，将基于最新进度修改。\n':'';
+              if(!confirm(warning+'请确认游戏已关闭。备份并修改 '+latest.name+'？\n'+diff)){
+                status.textContent='已取消，未写入。';return;
+              }
+              status.textContent='正在备份并核对写入结果…';
+              const result=await api(route,'POST',{id:f.id,revision:latest.revision,values});
+              const saved=(await api(route)).files.find(x=>x.id===f.id);
+              if(saved?.revision!==result.revision || changed.some(k=>saved.values[k]!==values[k]))
+                throw Error('保存后存档再次发生变化，请关闭游戏并暂停云同步，再重新检测。备份位置：'+result.backup);
+              Object.assign(f,saved);
+              inputs.forEach(el=>{el.value=f.values[el.dataset.gd];});
+              slots.selectedOptions[0].textContent='槽位 '+f.slot+' · '+f.name+'　'+new Date(f.mtime).toLocaleString();
+              status.textContent='已写入并回读。'+diff.replaceAll('\n','，')+'。备份位置：'+result.backup;
+              note('存档保存成功，已核对修改值。');
+            }catch(e){
+              status.textContent=e.message;
+              note(e.message,true);
+            }finally{
+              save.disabled=refresh.disabled=slots.disabled=false;
+              inputs.forEach(el=>el.disabled=false);
+            }
           };
         }
         slots.onchange=select;
         select();
       }catch(e){box.textContent=e.message;}
-      finally{refresh.disabled=false;}
+      finally{refresh.disabled=false;box.inert=false;}
     }
     refresh.onclick=scan;
     scan();
