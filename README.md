@@ -2,9 +2,9 @@
 
 面向 RPG Maker MV / MZ 制作的 18+ 单机游戏（黄油），支持在 Windows 本机实时调整游戏数据。打开即可使用，无需账号、设备码或激活码。游戏目录和每款游戏的设置保存在自己的电脑上。
 
-## 绅士魔盒 AGY Box 2.0 Beta 4 · Windows x64
+## 绅士魔盒 AGY Box 2.0 Beta 6 · Windows x64
 
-**[下载安装包](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v2.0.0-beta.4/AGY-Box-2.0-beta4-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v2.0.0-beta.4)
+**[下载安装包](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v2.0.0-beta.6/AGY-Box-2.0-beta6-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v2.0.0-beta.6)
 
 退出旧版后双击安装包，之后从桌面「绅士魔盒」打开。内置 Node.js，需要 Microsoft Edge WebView2 运行时。旧版与新版共用本机游戏库和端口，请勿同时启动。安装包未做数字签名。
 
@@ -12,6 +12,23 @@
 - 「问题反馈」自动填写当前游戏、引擎和版本。描述问题后可用 Ctrl+V 粘贴一张截图，检查内容后点击提交，无需注册。也可导出邮件草稿自行发送。
 - 在线提交会把表单和所选图片交给作者的 Cloudflare 服务，保留 30 天。请先遮挡私人信息。网络不可用时请保留草稿。
 - 适用范围见下文。修改存档或解锁回想前请先备份。
+
+### 哪些游戏可以修改？
+
+**部分游戏暂未适配。** 能加入游戏库或启动游戏，不代表能修改数值。即使使用同一引擎，不同游戏和版本的存档格式也可能不同。
+
+| 游戏或类型 | Beta 6 支持情况 |
+| --- | --- |
+| 《Yokai Art 2》v1.3.02 | **作者已实机验证可修改。** 专用面板可读取金币、等级、经验、勋章等字段。其他版本待验证。 |
+| 《曹操的人妻野望》v1.1 | **暂未适配。** 检测到加密数据，目前不支持离线修改，实时搜索也未验证成功。 |
+| RPG Maker MV / MZ | 兼容的游戏可挂载桥接进行实时修改。回想解锁依赖开关命名，独立画廊需另行适配。 |
+| 其他 Unity、ACT、SLG 游戏 | 支持部分明文 JSON 存档，单个文件上限 8 MB。ACT、SLG 是玩法分类，选择分类只会优先显示已有字段。加密、自定义二进制或带校验的存档通常需要专门适配。 |
+
+**《Yokai Art 2》使用方法**　先退出游戏，选择包含 `Yokai Art 2.exe` 的游戏目录。打开「修改面板」，在「存档检测」里核对槽位和当前数值，修改后点击「备份并保存修改」。重新启动游戏并读档确认。原档备份保存在同目录，文件名以 `.agy-时间戳.bak` 结尾。通用 JSON 编辑器仍只导出副本。
+
+在支持的 Unity 游戏中，「高级选项」提供实验性的 32 位整数搜索，仅供离线单机使用。即使只剩一个匹配项，也可能只是显示缓存。操作前请先另存进度。
+
+遇到不兼容的游戏，请在「问题反馈」中补充游戏版本、操作步骤和预期修改的数值，可粘贴已遮挡个人信息的截图。无需登录。
 
 ### 桌面版源码和构建
 

@@ -175,7 +175,7 @@ html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
 <button id="feedbackBtn"><i>&#xE8BD;</i>问题反馈</button>
 <button id="supportBtn"><i>&#xEB51;</i>赞助作者</button>
 <button id="settingsBtn"><i>&#xE71D;</i>软件设置</button></nav>
-<div class="owner"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 2.0 β4</small></div></div></aside>
+<div class="owner"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 2.0 β6</small></div></div></aside>
 <main class="main"><div class="home"><h1>我的游戏<small id="total"></small></h1><div><button id="scanTop">扫描本机</button><button id="addGame" class="primary">＋ 添加游戏</button></div></div>
 <div id="library"><section class="hero" id="hero"></section><div class="listTitle"><h2>全部游戏</h2><select id="order"><option value="recent">按最近游玩排序</option><option value="name">按游戏名称排序</option></select></div><div class="library" id="games"></div></div>
 <div id="content" hidden></div></main></div>
@@ -268,6 +268,27 @@ Ctrl+V 粘贴截图，或点击选择|Paste a screenshot (Ctrl+V) or click to br
 复制|Copy|コピー|복사
 邮箱已复制|Email copied|コピーしました|복사했습니다
 当前游戏|Current game|現在のゲーム|현재 게임
+检测存档|Check saves|セーブ検出|저장 확인
+专用存档|Game saves|専用セーブ|전용 저장
+加密存档|Encrypted|暗号化済み|암호화됨
+暂未适配|Unsupported|未対応|미지원
+未找到存档|No saves|セーブなし|저장 없음
+存档检测|Save detection|セーブ検出|저장 검색
+重新检测|Refresh|再検索|새로고침
+手动选择 JSON 存档|Choose JSON manually|JSON を選択|JSON 직접 선택
+读取 JSON 存档|Load JSON|JSON を読み込む|JSON 불러오기
+备份并保存修改|Back up and save|バックアップして保存|백업 후 저장
+高级选项 · 单机数值搜索|Advanced · Number search|詳細設定 · 数値検索|고급 · 수치 검색
+SLG · 策略|SLG · Strategy|SLG · 戦略|SLG · 전략
+经验|Experience|経験値|경험치
+勋章|Medals|メダル|메달
+RLM 等级|RLM level|RLM レベル|RLM 레벨
+RLM 经验|RLM experience|RLM 経験値|RLM 경험치
+RLM 剩余代币|RLM tokens|RLM 残りトークン|RLM 잔여 토큰
+整数搜索|Integer search|整数検索|정수 검색
+单机数值搜索 · 测试版|Offline game value search · Beta|シングルプレイ数値検索 · ベータ|싱글 플레이 수치 검색 · 베타
+启动并搜索数值|Launch with search|検索付きで起動|검색 모드 실행
+先关闭游戏并备份进度。用上方按钮启动单机游戏，读档后在独立窗口搜索金币，再消费一次并筛选。仅支持普通 32 位整数，勿用于联网游戏。|Close the game and back up first. Launch here, load a save, search for gold, spend some and filter again. Offline only, plain 32-bit integers.|終了してバックアップ後、上のボタンで起動。所持金を検索し、消費後に絞り込みます。オフラインの32ビット整数のみ。|게임 종료 및 백업 후 위 버튼으로 실행하세요. 골드를 검색하고 소비 후 다시 검색하세요. 오프라인 32비트 정수 전용입니다.
 离线 JSON|Offline JSON|オフライン JSON|오프라인 JSON
 实时修改|Live|リアルタイム|실시간
 编辑存档|Edit save|セーブ編集|저장 편집
@@ -357,7 +378,7 @@ RPG · 角色扮演|RPG|RPG|RPG
         if(!key||node.parentElement?.closest('script,style,.name,.title,[title],#actorSelect,textarea,[data-found],.sub'))return;
         let value=labels.get(key);
         if(node.parentElement?.id==='total')value=key.replace(/ 款游戏$/,['',' games',' 本','개'][column]);
-        if(!value)value=key.replace(/^(地图列表|开启所选|变量|开关|一键解锁回想|已收到反馈)(?=[ （])/,s=>labels.get(s)).replace(/(离线 JSON|已连接|桥接已挂载|尚未挂载|编辑 JSON 存档|打开存档目录)$/,s=>labels.get(s));
+        if(!value)value=key.replace(/^(地图列表|开启所选|变量|开关|一键解锁回想|已收到反馈)(?=[ （])/,s=>labels.get(s)).replace(/(整数搜索|离线 JSON|已连接|桥接已挂载|尚未挂载|编辑 JSON 存档|打开存档目录)$/,s=>labels.get(s));
         if(value!==key)node.data=node.data.replace(key,value);
       }else if(node.nodeType===1){
         if(node.placeholder && labels.has(node.placeholder))node.placeholder=labels.get(node.placeholder);
@@ -433,6 +454,10 @@ RPG · 角色扮演|RPG|RPG|RPG
       } else render();
     } catch (e) { note(e.message, true); }
   }
+  function offlineLabel(g) {
+    const labels={gd:'专用存档',json:'离线 JSON',encrypted:'加密存档',unknown:'暂未适配',empty:'未找到存档'};
+    return Object.hasOwn(labels,localStorage.getItem('compat-'+g.id)) ? labels[localStorage.getItem('compat-'+g.id)] : '检测存档';
+  }
   function renderGames() {
     const game = selectedGame();
     const subject = 'AGY 修改器反馈 · ' + (game ? game.name : '游戏兼容问题');
@@ -444,15 +469,15 @@ RPG · 角色扮演|RPG|RPG|RPG
     const featured=recent.find(g=>localStorage.getItem('last-'+g.id)) || game || recent[0];
     const engine=g=>g.launchOnly?g.engine:'RPG Maker '+g.engine;
     $('#hero').innerHTML=featured?`<small>${localStorage.getItem('last-'+featured.id)?'最近游玩':'当前游戏'}</small><h2 title="${esc(featured.name)}">${esc(featured.name)}</h2>
-      <p>${esc(engine(featured))}　 ·　 ${featured.launchOnly?'离线 JSON':featured.connected?'已连接':featured.installed?'桥接已挂载':'尚未挂载'}</p>
-      <div><button data-start="${featured.id}">▶　启动游戏</button><button data-open="${featured.id}">${featured.launchOnly?'编辑存档':'打开修改面板'}</button></div>`:
+      <p>${esc(engine(featured))}　 ·　 ${featured.launchOnly?offlineLabel(featured):featured.connected?'已连接':featured.installed?'桥接已挂载':'尚未挂载'}</p>
+      <div><button data-start="${featured.id}">▶　启动游戏</button><button data-open="${featured.id}">打开修改面板</button></div>`:
       '<small>欢迎使用绅士魔盒</small><h2>添加你的第一款游戏</h2><p>选择游戏主程序所在的文件夹</p><div><button id="firstGame">＋　添加游戏</button><button id="findGames">扫描游戏</button></div>';
     if ($('#order').value==='name') recent.sort((a,b)=>a.name.localeCompare(b.name,'zh'));
     $('#games').innerHTML=recent.map((g,i)=>`<div class="librow" data-game="${g.id}">
       <span class="thumb ${i%3===1?'moon':i%3===2?'sun':''}">${['','☾','✿'][i%3]}</span>
       <strong title="${esc(g.name)}">${esc(g.name)}</strong><small>${esc(engine(g))}</small>
-      <em class="${g.launchOnly?'off':''}">${g.launchOnly?'离线 JSON':'实时修改'}</em>
-      <button>${g.launchOnly?'编辑存档':'修改面板'}</button></div>`).join('') ||
+      <em class="${g.launchOnly?'off':''}">${g.launchOnly?offlineLabel(g):'实时修改'}</em>
+      <button>修改面板</button></div>`).join('') ||
       '<div class="empty">游戏库暂时为空。添加游戏后，可以在这里启动游戏或打开修改面板。</div>';
   }
   function home(){
@@ -576,7 +601,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       <small id="offlineReport" hidden>当前版本未接通在线反馈，请导出邮件草稿并发送给作者。</small>
       <label>游戏名称<input id="reportName" list="titles" maxlength="200" required></label>
       <datalist id="titles">${games.map(g=>'<option value="'+esc(g.name)+'"></option>').join('')}</datalist>
-      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="2.0 Beta 4"></label></div>
+      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="2.0 Beta 6"></label></div>
       <label>问题描述<textarea id="description" rows="3" maxlength="3000" required placeholder="请描述操作步骤和遇到的问题"></textarea></label>
       <input type="file" hidden id="screenFile" accept="image/png,image/jpeg,image/webp">
       <button type="button" id="attach">Ctrl+V 粘贴截图，或点击选择</button>
@@ -612,7 +637,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     $('#attach').onclick=()=>$('#screenFile').click();
     $('#screenFile').onchange=e=>attach(e.target.files[0]);
     $('#discard').onclick=()=>{revision++;image='';$('#attachment').hidden=true;$('#shot').removeAttribute('src');$('#screenFile').value='';submit.disabled=$('#draft').disabled=false;};
-    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'2.0 Beta 4',description:$('#description').value.trim(),image};}
+    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'2.0 Beta 6',description:$('#description').value.trim(),image};}
     $('#draft').onclick=()=>{
       if(!form.reportValidity())return;
       const data=report();
@@ -662,13 +687,19 @@ RPG · 角色扮演|RPG|RPG|RPG
     if (g.launchOnly) {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div></div>
       <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="remove" class="danger">移出列表</button></div>
+      <section class="box"><div class="section"><h2>存档检测</h2><button id="checkSaves">重新检测</button></div>
+      <div id="detected" role="status">正在查找本机存档…</div></section>
+      <details id="manual" class="box"><summary style="cursor:pointer">手动选择 JSON 存档</summary>
       <div class="notice">关闭游戏后选择 UTF-8 明文 JSON 存档，修改后导出副本。请先备份原档，再按原文件名替换并读档。加密、二进制和带校验的存档暂不支持。</div>
       <section class="box"><div class="section"><h2>离线存档修改</h2>
-      <select id="profile"><option value="act">ACT · 动作</option><option value="rpg">RPG · 角色扮演</option></select></div>
+      <select id="profile"><option value="slg">SLG · 策略</option><option value="act">ACT · 动作</option><option value="rpg">RPG · 角色扮演</option></select></div>
       <input type="file" id="saveFile"><p id="saveStatus" role="status"></p>
       <input class="search" id="fieldSearch" placeholder="搜索字段名（留空显示全部）">
       <button id="exportSave" class="primary" disabled>导出修改副本</button>
-      <div id="saveFields" class="list"></div></section>`;
+      <div id="saveFields" class="list"></div></section>
+      </details>
+      ${g.canSearch?`<details class="box"><summary style="cursor:pointer">高级选项 · 单机数值搜索</summary><div class="section"><h2>单机数值搜索 · 测试版</h2><button data-action="numbers" class="primary">启动并搜索数值</button></div>
+      <p>先关闭游戏并备份进度。用上方按钮启动单机游戏，读档后在独立窗口搜索金币，再消费一次并筛选。仅支持普通 32 位整数，勿用于联网游戏。</p></details>`:''}`;
       setupEditor(g);
       return;
     }
@@ -677,14 +708,88 @@ RPG · 角色扮演|RPG|RPG|RPG
       ${!g.installed?'<div class="notice">尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。</div>':!g.connected?'<div class="notice">等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。</div>':''}
       <nav class="tabs">${[['quick','快捷开关'],['actors','角色 & 金币'],['items','物品 / 装备'],['variables','变量 & 开关'],['recall','回想解锁'],['maps','地图']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</nav><div id="panel">${renderPanel()}</div>`;
   }
+  function detectSaves(game,openJSON) {
+    const box=$('#detected'), refresh=$('#checkSaves'), route='/api/games/'+game.id+'/offline';
+    const labels={Money:'金币',Level:'等级',Exp:'经验',Medal:'勋章',RLMLevel:'RLM 等级',RLMExp:'RLM 经验',RLMWinTokenRemain:'RLM 剩余代币'};
+    async function scan(){
+      refresh.disabled=true;
+      try {
+        const {files,encrypted,incompatible,limited}=await api(route);
+        if(!box.isConnected)return;
+        const kind=files[0]?.slot?'gd':files.length?'json':encrypted?'encrypted':incompatible?'unknown':'empty';
+        localStorage.setItem('compat-'+game.id,kind);
+        renderGames();
+        if(!files.length){
+          box.textContent=encrypted?'检测到加密的系统数据，暂不支持离线修改。':incompatible?'找到了数据文件，但没有可读的存档。':'常用目录里没有找到存档，请先在游戏内保存进度。';
+          if(limited)box.append(' 检测已达到文件数量上限。');
+          return;
+        }
+        box.innerHTML='<select id="slots" style="max-width:100%"></select><p class="sub" id="sourcePath" style="overflow-wrap:anywhere"></p><div id="slotPanel"></div>';
+        const slots=$('#slots'), panel=$('#slotPanel'), sourcePath=$('#sourcePath');
+        files.forEach((f,i)=>slots.add(new Option((f.slot?'槽位 '+f.slot+' · ':'')+f.name+'　'+new Date(f.mtime).toLocaleString(),i)));
+        function select(){
+          const f=files[Number(slots.value)];
+          sourcePath.textContent=f.folder;
+          panel.replaceChildren();
+          if(!f.slot){
+            const button=document.createElement('button');
+            button.textContent='读取 JSON 存档';
+            button.onclick=async()=>{
+              try{
+                const {raw}=await api(route,'POST',{id:f.id,revision:f.revision});
+                if(button.isConnected)openJSON(new File([raw],f.name));
+              }catch(e){note(e.message,true);}
+            };
+            panel.append(button);
+            return;
+          }
+          panel.innerHTML='<div class="section"><p>请先关闭游戏。保存时自动备份原档，重新读档后核对数值。</p><button class="primary">备份并保存修改</button></div><p role="status" style="overflow-wrap:anywhere"></p><div class="statgrid"></div>';
+          for(const [key,value] of Object.entries(f.values)){
+            const field=document.createElement('label');
+            field.className='stat';
+            field.textContent=labels[key];
+            const input=document.createElement('input');
+            input.type='number';input.min=0;input.max=2147483647;input.required=true;input.value=value;input.dataset.gd=key;
+            field.append(input);panel.querySelector('.statgrid').append(field);
+          }
+          const save=panel.querySelector('button'), status=panel.querySelector('[role=status]');
+          save.onclick=async()=>{
+            const values={};
+            for(const input of panel.querySelectorAll('[data-gd]')){
+              if(input.valueAsNumber===f.values[input.dataset.gd])continue;
+              if(!input.reportValidity())return;
+              values[input.dataset.gd]=input.valueAsNumber;
+            }
+            if(!Object.keys(values).length){status.textContent='请先修改数值。';return;}
+            const diff=Object.entries(values).map(([k,v])=>labels[k]+' '+f.values[k]+' → '+v).join('\n');
+            if(!confirm('请确认游戏已关闭。备份并修改 '+f.name+'？\n'+diff))return;
+            save.disabled=refresh.disabled=slots.disabled=true;
+            try{
+              const result=await api(route,'POST',{id:f.id,revision:f.revision,values});
+              f.revision=result.revision;Object.assign(f.values,values);
+              status.textContent='已写入并回读。原档备份在 '+result.backup;
+            }catch(e){status.textContent=e.message;}
+            finally{save.disabled=refresh.disabled=slots.disabled=false;}
+          };
+        }
+        slots.onchange=select;
+        select();
+      }catch(e){box.textContent=e.message;}
+      finally{refresh.disabled=false;}
+    }
+    refresh.onclick=scan;
+    scan();
+  }
+
   function setupEditor(game) {
     const profile = $('#profile');
     const key = 'agyProfile-' + game.id;
-    profile.value = localStorage.getItem(key) || 'act';
+    profile.value = localStorage.getItem(key) || (/SLG|曹操/i.test(game.name)?'slg':'act');
     const list = $('#saveFields'), status = $('#saveStatus'), file = $('#saveFile');
     const output = $('#exportSave'), searchBox = $('#fieldSearch');
     let data, fields = [], filename;
     const labels = {
+      slg: {gold:'金币',money:'金钱',food:'粮草',grain:'粮草',troops:'兵力',soldiers:'士兵',population:'人口',prestige:'声望',loyalty:'忠诚',actionpoints:'行动力',ap:'行动力',wood:'木材',iron:'铁矿'},
       act: {hp:'生命',health:'生命',stamina:'体力',energy:'能量',ammo:'弹药',lives:'剩余生命',damage:'伤害',speed:'速度',attack:'攻击',defense:'防御'},
       rpg: {gold:'金币',money:'金钱',coins:'金币',level:'等级',exp:'经验',xp:'经验',hp:'生命',mp:'魔力',skillpoints:'技能点'}
     };
@@ -722,6 +827,13 @@ RPG · 角色扮演|RPG|RPG|RPG
       output.disabled = !!list.querySelector(':invalid');
     };
     list.onchange = e => { if (!e.target.validity.valid) { showFields(); output.disabled = false; } };
+    detectSaves(game,source=>{
+      const transfer=new DataTransfer();
+      transfer.items.add(source);
+      file.files=transfer.files;
+      $('#manual').open=true;
+      file.onchange();
+    });
     file.onchange = async () => {
       const source = file.files[0];
       fields = []; filename = ''; output.disabled = true; list.replaceChildren();
@@ -741,7 +853,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     };
     output.onclick = () => {
       const a = document.createElement('a');
-      a.download = 'AGY-' + filename.replace(/\.[^.]+$/,'') + '.json';
+      a.download = 'AGY-' + filename;
       a.href = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
       a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     };
@@ -854,6 +966,7 @@ RPG · 角色扮演|RPG|RPG|RPG
   async function postAction(action) {
     try {
       await api(`/api/games/${selected}/${action}`,'POST');
+      if(action==='numbers'){note('正在打开单机数值搜索。');return;}
       if (action==='remove') { selected = ''; home(); }
       if (action==='launch') localStorage.setItem('last-'+selected,Date.now());
       note({mount:'桥接已挂载。',unmount:'已从备份还原。',launch:'游戏已启动。',remove:'已移出游戏库。'}[action]);

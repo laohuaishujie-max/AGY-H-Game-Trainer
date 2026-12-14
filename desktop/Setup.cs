@@ -6,8 +6,8 @@ using System.Windows.Forms;
 using System.Reflection;
 class Setup {
  [STAThread] static void Main(){
-    string target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AGYBox","2.0-beta4");
-    if(MessageBox.Show("安装绅士魔盒 2.0 Beta 4并创建桌面快捷方式？\n\n"+target+"\n需要 Microsoft Edge WebView2 运行时。","绅士魔盒",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+    string target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AGYBox","2.0-beta6");
+    if(MessageBox.Show("安装绅士魔盒 2.0 Beta 6并创建桌面快捷方式？\n\n"+target+"\n需要 Microsoft Edge WebView2 运行时。","绅士魔盒",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
     try{
         Directory.CreateDirectory(Path.GetDirectoryName(target));
         if(!Directory.Exists(target)){

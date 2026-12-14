@@ -6,6 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
 
+const saves = require('./saves');
 const ROOT = __dirname;
 const DATA = process.env.AGY_DATA_DIR || ROOT;
 const feedbackUrl = process.env.AGY_FEEDBACK_URL ?? 'https://agy-box-feedback.laohuaishujie.workers.dev/feedback';
@@ -46,12 +47,13 @@ function displayGameName(title, root) {
 function gameFiles(dir, detectNested = false) {
   const root = path.resolve(dir);
   const roots = detectNested && path.basename(root).toLowerCase() === 'www' ? [path.dirname(root),root] : [root];
-  const direct = roots.map(findGameRoot).find(Boolean);
+  const detect = p => findGameRoot(p) || (detectNested && saves.unity(p));
+  const direct = roots.map(detect).find(Boolean);
   if (direct) return direct;
   if (detectNested && fs.existsSync(root) && fs.statSync(root).isDirectory()) {
     const matches = fs.readdirSync(root, { withFileTypes: true })
       .filter(entry => entry.isDirectory())
-      .map(entry => findGameRoot(path.join(root, entry.name))).filter(Boolean);
+      .map(entry => detect(path.join(root, entry.name))).filter(Boolean);
     if (matches.length === 1) return matches[0];
     if (matches.length > 1) throw new Error('此目录下有多个游戏，请选择要添加的游戏文件夹。');
   }
@@ -73,7 +75,7 @@ function installed(game) {
 }
 function publicGame(game) {
   const s = sessions.get(game.id);
-  return { ...game, name: displayGameName(game.name, game.dir), installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
+  return { ...game, canSearch: game.engine==='Unity' && fs.existsSync(path.join(ROOT,'AGYNumbers.exe')), name: displayGameName(game.name, game.dir), installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
 }
 function enqueue(id, command) {
   const list = queues.get(id) || [];
@@ -151,9 +153,15 @@ function gameExecutable(root) {
   if (candidates.length === 1) return candidates[0];
   throw new Error('无法确定游戏主程序。请从游戏目录手动启动游戏，挂载完成后仍可连接修改器。');
 }
-async function launch(game) {
+async function launch(game, numbers=false) {
   const root = game.launchOnly ? game.dir : gameFiles(game.dir).root;
-  const child = spawn(path.join(root, gameExecutable(root)), [], { cwd: root, detached: true, stdio: 'ignore' });
+  const exe = path.join(root, (game.engine==='Unity' && saves.unity(root)?.exe) || gameExecutable(root));
+  const helper = path.join(ROOT, 'AGYNumbers.exe');
+  if (numbers && (!game.launchOnly || game.engine !== 'Unity' || !fs.existsSync(helper) ||
+      !fs.existsSync(path.join(root,'UnityPlayer.dll')) ||
+      !fs.existsSync(path.join(root,path.parse(exe).name+'_Data','app.info'))))
+    throw Error('请使用桌面版并选择包含 Unity 游戏主程序和 app.info 的目录。');
+  const child = spawn(numbers ? helper : exe, numbers ? [exe] : [], { cwd: numbers ? ROOT : root, detached: true, stdio: 'ignore' });
   await new Promise((resolve, reject) => {
     child.once('spawn', resolve);
     child.once('error', reject);
@@ -309,7 +317,7 @@ async function handler(req, res) {
         catch { continue; }
         const game = findGameRoot(root);
         if (game) { found.push(game); continue; }
-        if (entries.some(e=>e.name.toLowerCase()==='unityplayer.dll')) {
+        if (saves.unity(root)) {
           found.push({root,name:path.basename(root),engine:'Unity'});
           continue;
         }
@@ -329,7 +337,7 @@ async function handler(req, res) {
       if (input.launchOnly === true) {
         const root = path.resolve(input.path.trim());
         if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('游戏目录不存在。');
-        const exe = gameExecutable(root);
+        const exe = saves.unity(root)?.exe || gameExecutable(root);
         const unity = fs.existsSync(path.join(root, 'UnityPlayer.dll')) &&
           fs.existsSync(path.join(root, path.basename(exe, path.extname(exe)) + '_Data'));
         found = { root, name: path.basename(root), engine: unity ? 'Unity' : 'Windows', launchOnly: true };
@@ -352,7 +360,11 @@ async function handler(req, res) {
     if (parts[0] === 'api' && parts[1] === 'games' && parts[2] && parts[3]) {
       const game = requireGame(parts[2]);
       const action = parts[3];
-      if (game.launchOnly && !['state','launch','remove'].includes(action))
+      if (game.launchOnly && action==='offline') {
+        if(req.method==='GET')return send(res,200,saves.inspect(game));
+        if(req.method==='POST')return send(res,200,saves.update(game,await bodyJson(req)));
+      }
+      if (game.launchOnly && !['state','launch','numbers','remove'].includes(action))
         throw new Error('此游戏目前仅支持启动。');
       if (req.method === 'GET' && action === 'state') {
         const s = sessions.get(game.id);
@@ -379,7 +391,7 @@ async function handler(req, res) {
       }
       if (action === 'mount') { mount(game); return send(res, 200, { ok: true }); }
       if (action === 'unmount') { unmount(game); return send(res, 200, { ok: true }); }
-      if (action === 'launch') { await launch(game); return send(res, 200, { ok: true }); }
+      if (action === 'launch' || action === 'numbers') { await launch(game,action === 'numbers'); return send(res, 200, { ok: true }); }
       if (action === 'remove') {
         if (installed(game)) unmount(game);
         games = games.filter(g => g.id !== game.id);
