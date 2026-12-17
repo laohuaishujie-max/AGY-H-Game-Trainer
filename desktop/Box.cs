@@ -14,7 +14,7 @@ class Box : Form {
         Application.Run(new Box());
     }
     Box(){
-        Text="绅士魔盒 · AGY Box 2.0 Beta 7.1";
+        Text="绅士魔盒 · AGY Box 2.5";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
         ClientSize=new Size(1280,800);

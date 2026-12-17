@@ -5,7 +5,7 @@ $out=[IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot '../dist')).FullNa
 $base=[IO.Directory]::CreateDirectory((Join-Path $out 'box-build')).FullName
 $lib=(Resolve-Path 'webview/lib/net462').Path
 Copy-Item public,bridge $base -Recurse -Force
-Copy-Item Box.cs,Setup.cs,NumberWindow.cs,server.js,saves.js $base -Force
+Copy-Item Box.cs,Setup.cs,NumberWindow.cs,server.js,saves.js,nds.js,playerprefs.js,renpy.js $base -Force
 $csc="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 $ico="$PSScriptRoot\AGY-Box.ico"
 Copy-Item "$lib\Microsoft.Web.WebView2.Core.dll","$lib\Microsoft.Web.WebView2.WinForms.dll","webview/runtimes/win-x64/native/WebView2Loader.dll","../LICENSE","../windows/Node-LICENSE.rtf",(Get-Command node.exe).Source $base -Force
@@ -20,9 +20,9 @@ $payload=Join-Path $base 'app.zip'
 $stream=[IO.File]::Open($payload,'Create')
 $zip=[IO.Compression.ZipArchive]::new($stream,'Create')
 try{
-foreach($name in @('AGYBox.exe','AGYNumbers.exe','node.exe','LICENSE','Node-LICENSE.rtf','WebView2-LICENSE.txt','WebView2-NOTICE.txt','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','public/index.html','public/logo.png','public/avatar.png','public/banner.png','public/wechat.png','public/alipay.jpg','server.js','saves.js','bridge/AGY_TrainerBridge.js')){
+foreach($name in @('AGYBox.exe','AGYNumbers.exe','node.exe','LICENSE','Node-LICENSE.rtf','WebView2-LICENSE.txt','WebView2-NOTICE.txt','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','public/index.html','public/logo.png','public/avatar.png','public/banner.png','public/wechat.png','public/alipay.jpg','server.js','saves.js','nds.js','playerprefs.js','renpy.js','bridge/AGY_TrainerBridge.js')){
 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $base $name),$name)
 }
 }finally{$zip.Dispose();$stream.Dispose()}
-& $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$ico" "/out:$out\AGY-Box-2.0-beta7.1-Setup.exe" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:$payload,payload" "$base\Setup.cs"
+& $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$ico" "/out:$out\AGY-Box-2.5-Setup.exe" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:$payload,payload" "$base\Setup.cs"
 if($LASTEXITCODE){throw 'compile setup'}

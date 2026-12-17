@@ -7,12 +7,28 @@ const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
 
 const saves = require('./saves');
+const nds = require('./nds');
+const playerprefs = require('./playerprefs');
+const renpy = require('./renpy');
+const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '其他']);
+function inferGenre(game) {
+  if (game.genre && GENRES.has(game.genre)) return game.genre;
+  if (game.engine === 'NDS') return 'NDS';
+  if (game.engine === 'MV' || game.engine === 'MZ') return 'RPG';
+  const name = String(game.name || '');
+  if (/SLG|策略|三国|曹操|战棋|领主|经营/i.test(name)) return 'SLG';
+  if (game.engine === 'RenPy') return 'ADV';
+  if (/ACT|动作|无双|格斗|射击|横版/i.test(name)) return 'ACT';
+  if (/ADV|AVG|视觉小说|恋爱|Gal/i.test(name)) return 'ADV';
+  return 'RPG';
+}
 const ROOT = __dirname;
 const DATA = process.env.AGY_DATA_DIR || ROOT;
 const feedbackUrl = process.env.AGY_FEEDBACK_URL ?? 'https://agy-box-feedback.laohuaishujie.workers.dev/feedback';
 const PORT = Number(process.env.AGY_PORT) || 18473;
 const HOST = '127.0.0.1';
 const GAMES_FILE = path.join(DATA, 'games.json');
+const NDS_CONFIG_FILE = path.join(DATA, 'nds-config.json');
 const CONFIG_DIR = path.join(DATA, 'config');
 const BRIDGE_FILE = path.join(ROOT, 'bridge', 'AGY_TrainerBridge.js');
 const CLIENT_FILE = path.join(ROOT, 'public', 'index.html');
@@ -38,6 +54,63 @@ function writeJson(file, value) {
   fs.renameSync(temp, file);
 }
 function configFile(id) { return path.join(CONFIG_DIR, `${id}.json`); }
+function ndsCheatFile(id) { return path.join(CONFIG_DIR, `${id}.nds.json`); }
+function renpyConfigFile(id) { return path.join(CONFIG_DIR, `${id}.renpy.json`); }
+function readRenpyOptions(id) { return renpy.normalizeOptions(readJson(renpyConfigFile(id), {})); }
+function readNdsConfig() {
+  const cfg = readJson(NDS_CONFIG_FILE, {});
+  return {
+    emulatorPath: typeof cfg.emulatorPath === 'string' ? cfg.emulatorPath : '',
+    cheatDbPath: typeof cfg.cheatDbPath === 'string' ? cfg.cheatDbPath : ''
+  };
+}
+function publicNdsConfig() {
+  const cfg = readNdsConfig();
+  let cheatDbInfo = null;
+  if (cfg.cheatDbPath && fs.existsSync(cfg.cheatDbPath)) {
+    try { cheatDbInfo = nds.inspectUsrcheatDb(cfg.cheatDbPath); } catch { cheatDbInfo = { valid: false, path: cfg.cheatDbPath }; }
+  }
+  return {
+    emulatorPath: cfg.emulatorPath,
+    emulatorKind: nds.detectEmulatorKind(cfg.emulatorPath),
+    emulatorExists: !!cfg.emulatorPath && fs.existsSync(cfg.emulatorPath),
+    cheatDbPath: cfg.cheatDbPath,
+    cheatDbInfo
+  };
+}
+function readNdsState(id) {
+  const saved = readJson(ndsCheatFile(id), {});
+  return {
+    enabledIds: Array.isArray(saved.enabledIds) ? saved.enabledIds : [],
+    disabledIds: Array.isArray(saved.disabledIds) ? saved.disabledIds : [],
+    customCheats: Array.isArray(saved.customCheats) ? saved.customCheats : []
+  };
+}
+function buildNdsCheats(game) {
+  const cfg = readNdsConfig();
+  const saved = readNdsState(game.id);
+  const enabledSet = new Set(saved.enabledIds);
+  const disabledSet = new Set(saved.disabledIds);
+  let dbResult = { matchType: 'none', gameTitle: '', cheats: [] };
+  if (cfg.cheatDbPath && fs.existsSync(cfg.cheatDbPath)) {
+    try { dbResult = nds.lookupUsrcheat(cfg.cheatDbPath, game.gameCode, game.crc32); } catch {}
+  }
+  const dbCheats = dbResult.cheats.map(c => ({
+    ...c,
+    enabled: enabledSet.has(c.id) ? true : disabledSet.has(c.id) ? false : !!c.enabled
+  }));
+  const customCheats = saved.customCheats.map(c => ({
+    ...c,
+    source: 'custom',
+    oneHot: false,
+    enabled: !!c.enabled
+  }));
+  return {
+    matchType: dbResult.matchType,
+    dbGameTitle: dbResult.gameTitle,
+    cheats: [...customCheats, ...dbCheats]
+  };
+}
 function settingsFor(id) { return { ...defaults, ...readJson(configFile(id), {}) }; }
 function gameById(id) { return games.find(g => g.id === id); }
 function displayGameName(title, root) {
@@ -47,7 +120,7 @@ function displayGameName(title, root) {
 function gameFiles(dir, detectNested = false) {
   const root = path.resolve(dir);
   const roots = detectNested && path.basename(root).toLowerCase() === 'www' ? [path.dirname(root),root] : [root];
-  const detect = p => findGameRoot(p) || (detectNested && saves.unity(p));
+  const detect = p => findGameRoot(p) || (detectNested && (renpy.detect(p) || saves.unity(p)));
   const direct = roots.map(detect).find(Boolean);
   if (direct) return direct;
   if (detectNested && fs.existsSync(root) && fs.statSync(root).isDirectory()) {
@@ -69,13 +142,20 @@ function findGameRoot(root) {
   }
 }
 function installed(game) {
-  if (game.launchOnly) return false;
+  if (game.launchOnly || game.engine === 'NDS') return false;
+  if (game.engine === 'RenPy') return renpy.isInstalled(game.dir);
   try { return fs.readFileSync(path.join(gameFiles(game.dir).js, 'plugins.js'), 'utf8').includes('AGY_TrainerBridge'); }
   catch { return false; }
 }
 function publicGame(game) {
   const s = sessions.get(game.id);
-  return { ...game, canSearch: game.engine==='Unity' && fs.existsSync(path.join(ROOT,'AGYNumbers.exe')), name: displayGameName(game.name, game.dir), installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
+  const genre = inferGenre(game);
+  if (game.engine === 'NDS') {
+    const saved = readNdsState(game.id);
+    const enabledCount = saved.enabledIds.length + saved.customCheats.filter(c => c.enabled).length;
+    return { ...game, genre, canSearch: false, name: displayGameName(game.name, game.dir), installed: false, connected: false, enabledCheats: enabledCount };
+  }
+  return { ...game, genre, canSearch: game.engine !== 'NDS' && fs.existsSync(path.join(ROOT,'AGYNumbers.exe')), name: displayGameName(game.name, game.dir), installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
 }
 function enqueue(id, command) {
   const list = queues.get(id) || [];
@@ -154,13 +234,29 @@ function gameExecutable(root) {
   throw new Error('无法确定游戏主程序。请从游戏目录手动启动游戏，挂载完成后仍可连接修改器。');
 }
 async function launch(game, numbers=false) {
-  const root = game.launchOnly ? game.dir : gameFiles(game.dir).root;
-  const exe = path.join(root, (game.engine==='Unity' && saves.unity(root)?.exe) || gameExecutable(root));
+  if (game.engine === 'NDS') {
+    const cfg = readNdsConfig();
+    if (!cfg.emulatorPath || !fs.existsSync(cfg.emulatorPath)) {
+      throw new Error('请先在「软件设置」或 NDS 面板中配置本机 NDS 模拟器（如 melonDS.exe 或 DeSmuME.exe）。');
+    }
+    if (!game.romPath || !fs.existsSync(game.romPath)) {
+      throw new Error('找不到 NDS ROM 文件，请确认文件未被移动或删除。');
+    }
+    const { cheats } = buildNdsCheats(game);
+    if (cheats.length) nds.syncCheatsToEmulator(game, cheats, cfg.emulatorPath);
+    const child = spawn(cfg.emulatorPath, [game.romPath], { cwd: path.dirname(cfg.emulatorPath), detached: true, stdio: 'ignore' });
+    await new Promise((resolve, reject) => {
+      child.once('spawn', resolve);
+      child.once('error', reject);
+    });
+    child.unref();
+    return;
+  }
+  const root = (game.launchOnly || game.engine === 'RenPy') ? game.dir : gameFiles(game.dir).root;
+  const exe = path.join(root, (game.engine==='Unity' && saves.unity(root)?.exe) || (game.engine==='RenPy' && renpy.detect(root)?.exe) || gameExecutable(root));
   const helper = path.join(ROOT, 'AGYNumbers.exe');
-  if (numbers && (!game.launchOnly || game.engine !== 'Unity' || !fs.existsSync(helper) ||
-      !fs.existsSync(path.join(root,'UnityPlayer.dll')) ||
-      !fs.existsSync(path.join(root,path.parse(exe).name+'_Data','app.info'))))
-    throw Error('请使用桌面版并选择包含 Unity 游戏主程序和 app.info 的目录。');
+  if (numbers && (!fs.existsSync(helper) || !fs.existsSync(exe)))
+    throw Error('请使用桌面版并确认游戏主程序 (.exe) 存在。');
   const child = spawn(numbers ? helper : exe, numbers ? [exe] : [], { cwd: numbers ? ROOT : root, detached: true, stdio: 'ignore' });
   await new Promise((resolve, reject) => {
     child.once('spawn', resolve);
@@ -223,6 +319,44 @@ public static class PickerFocus {
     $dialog.Description = '选择游戏主程序所在的文件夹'
       if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::Write($dialog.SelectedPath) }
     } finally { $focus.Dispose(); $dialog.Dispose(); $owner.Dispose() }
+  `;
+  pendingPicker = new Promise((resolve, reject) => {
+    execFile('powershell.exe', ['-NoProfile', '-STA', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+      { windowsHide: true }, (error, stdout) => error ? reject(error) : resolve(stdout.trim()));
+  }).finally(() => { pendingPicker = null; });
+  return pendingPicker;
+}
+function pickFile(kind = 'nds') {
+  if (pendingPicker) return pendingPicker;
+  const presets = {
+    nds: { title: '选择 NDS ROM 文件 (.nds)', filter: 'NDS ROM (*.nds)|*.nds|所有文件 (*.*)|*.*' },
+    exe: { title: '选择 NDS 模拟器主程序 (melonDS / DeSmuME)', filter: '可执行程序 (*.exe)|*.exe' },
+    dat: { title: '选择 NDS 金手指数据库 (usrcheat.dat)', filter: '金手指数据库 (*.dat)|*.dat|所有文件 (*.*)|*.*' }
+  };
+  const preset = presets[kind] || presets.nds;
+  const escPs = s => s.replace(/'/g, "''");
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    Add-Type -AssemblyName System.Windows.Forms
+    $owner = New-Object System.Windows.Forms.Form
+    $dialog = New-Object System.Windows.Forms.OpenFileDialog
+    try {
+      $owner.FormBorderStyle = 'None'
+      $owner.ShowInTaskbar = $false
+      $owner.Width = 1
+      $owner.Height = 1
+      $owner.StartPosition = 'Manual'
+      $owner.Location = [System.Windows.Forms.Cursor]::Position
+      $owner.Opacity = 0
+      $owner.TopMost = $true
+      $owner.Show()
+      $owner.Activate()
+      $dialog.Title = '${escPs(preset.title)}'
+      $dialog.Filter = '${escPs(preset.filter)}'
+      $dialog.CheckFileExists = $true
+      if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::Write($dialog.FileName) }
+    } finally { $dialog.Dispose(); $owner.Dispose() }
   `;
   pendingPicker = new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-STA', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
@@ -331,9 +465,22 @@ async function handler(req, res) {
         catch { continue; }
         const game = findGameRoot(root);
         if (game) { found.push(game); continue; }
+        const rp = renpy.detect(root);
+        if (rp) {
+          found.push({ root: rp.root, name: rp.name, engine: 'RenPy' });
+          continue;
+        }
         if (saves.unity(root)) {
           found.push({root,name:path.basename(root),engine:'Unity'});
           continue;
+        }
+        for (const entry of entries) {
+          if (entry.isFile() && /\.nds$/i.test(entry.name)) {
+            try {
+              const rom = nds.readRom(path.join(root, entry.name));
+              found.push({ root: rom.romPath, name: rom.name, engine: 'NDS', gameCode: rom.gameCode, crc32Hex: rom.crc32Hex });
+            } catch {}
+          }
         }
         if (depth<3) for (const entry of entries) {
           if (entry.isDirectory() && !entry.name.startsWith('.') && pending.length<3000)
@@ -344,12 +491,61 @@ async function handler(req, res) {
     }
     if (req.method === 'GET' && url.pathname === '/api/games') return send(res, 200, { games: games.map(publicGame) });
     if (req.method === 'POST' && url.pathname === '/api/pick-folder') return send(res, 200, { path: await pickFolder() });
+    if (req.method === 'POST' && url.pathname === '/api/pick-file') {
+      const input = await bodyJson(req);
+      return send(res, 200, { path: await pickFile(input.kind) });
+    }
+    if (url.pathname === '/api/nds/config') {
+      if (req.method === 'GET') return send(res, 200, publicNdsConfig());
+      if (req.method === 'POST') {
+        const input = await bodyJson(req);
+        const cfg = readNdsConfig();
+        if ('emulatorPath' in input) {
+          const p = String(input.emulatorPath || '').trim();
+          if (p) {
+            const full = path.resolve(p);
+            if (!/\.exe$/i.test(full) || !fs.existsSync(full)) throw new Error('模拟器路径无效，请选择有效的 .exe 程序。');
+            cfg.emulatorPath = full;
+          } else cfg.emulatorPath = '';
+        }
+        if ('cheatDbPath' in input) {
+          const p = String(input.cheatDbPath || '').trim();
+          if (p) {
+            const info = nds.inspectUsrcheatDb(p);
+            cfg.cheatDbPath = info.path;
+          } else cfg.cheatDbPath = '';
+        }
+        writeJson(NDS_CONFIG_FILE, cfg);
+        return send(res, 200, publicNdsConfig());
+      }
+      return send(res, 405, { error: '方法不允许。' });
+    }
     if (req.method === 'POST' && url.pathname === '/api/games') {
       const input = await bodyJson(req);
-      if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('请选择游戏目录。');
+      if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('请选择游戏目录或 NDS ROM 文件。');
+      const rawPath = path.resolve(input.path.trim());
+      if (/\.nds$/i.test(rawPath) && fs.lstatSync(rawPath, { throwIfNoEntry: false })?.isFile()) {
+        const rom = nds.readRom(rawPath);
+        const existing = games.find(g => g.engine === 'NDS' && (g.romPath || '').toLowerCase() === rom.romPath.toLowerCase());
+        if (existing) return send(res, 200, { game: publicGame(existing) });
+        const game = {
+          id: crypto.randomUUID(),
+          dir: rom.dir,
+          romPath: rom.romPath,
+          name: rom.name,
+          romTitle: rom.romTitle,
+          engine: 'NDS',
+          gameCode: rom.gameCode,
+          crc32: rom.crc32,
+          crc32Hex: rom.crc32Hex
+        };
+        games.push(game);
+        writeJson(GAMES_FILE, games);
+        return send(res, 200, { game: publicGame(game) });
+      }
       let found;
       if (input.launchOnly === true) {
-        const root = path.resolve(input.path.trim());
+        const root = rawPath;
         if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('游戏目录不存在。');
         const exe = saves.unity(root)?.exe || gameExecutable(root);
         const unity = fs.existsSync(path.join(root, 'UnityPlayer.dll')) &&
@@ -359,6 +555,28 @@ async function handler(req, res) {
         try { found = gameFiles(input.path.trim(), true); }
         catch (error) {
           if (!error.message.startsWith('未找到 RPG Maker')) throw error;
+          if (fs.lstatSync(rawPath, { throwIfNoEntry: false })?.isDirectory()) {
+            const roms = nds.findRomsInDir(rawPath);
+            if (roms.length === 1) {
+              const rom = nds.readRom(roms[0]);
+              const existing = games.find(g => g.engine === 'NDS' && (g.romPath || '').toLowerCase() === rom.romPath.toLowerCase());
+              if (existing) return send(res, 200, { game: publicGame(existing) });
+              const game = {
+                id: crypto.randomUUID(),
+                dir: rom.dir,
+                romPath: rom.romPath,
+                name: rom.name,
+                romTitle: rom.romTitle,
+                engine: 'NDS',
+                gameCode: rom.gameCode,
+                crc32: rom.crc32,
+                crc32Hex: rom.crc32Hex
+              };
+              games.push(game);
+              writeJson(GAMES_FILE, games);
+              return send(res, 200, { game: publicGame(game) });
+            }
+          }
           return send(res, 200, { offerLaunchOnly: true });
         }
       }
@@ -374,6 +592,133 @@ async function handler(req, res) {
     if (parts[0] === 'api' && parts[1] === 'games' && parts[2] && parts[3]) {
       const game = requireGame(parts[2]);
       const action = parts[3];
+      if (action === 'genre') {
+        if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
+        const input = await bodyJson(req);
+        const genre = String(input.genre || '').trim();
+        if (!GENRES.has(genre)) throw new Error('无效的玩法分类。');
+        game.genre = genre;
+        writeJson(GAMES_FILE, games);
+        return send(res, 200, { game: publicGame(game) });
+      }
+      if (action === 'playerprefs') {
+        if (req.method === 'GET') return send(res, 200, await playerprefs.listPlayerPrefs(game.dir));
+        if (req.method === 'POST') {
+          const input = await bodyJson(req);
+          const backupDir = path.join(DATA, 'backups', game.id);
+          return send(res, 200, await playerprefs.updatePlayerPref(game.dir, input, backupDir));
+        }
+        return send(res, 405, { error: '方法不允许。' });
+      }
+      if (game.engine === 'RenPy' && action === 'renpy') {
+        if (req.method === 'GET') {
+          return send(res, 200, { game: publicGame(game), installed: renpy.isInstalled(game.dir), options: readRenpyOptions(game.id) });
+        }
+        if (req.method === 'POST') {
+          const opts = renpy.normalizeOptions(await bodyJson(req));
+          writeJson(renpyConfigFile(game.id), opts);
+          if (renpy.isInstalled(game.dir)) renpy.mount(game.dir, opts);
+          return send(res, 200, { game: publicGame(game), installed: renpy.isInstalled(game.dir), options: opts });
+        }
+        return send(res, 405, { error: '方法不允许。' });
+      }
+      if (game.engine === 'RenPy' && !['state','mount','unmount','launch','numbers','saves','remove'].includes(action))
+        throw new Error('Ren\'Py 游戏请使用 Ren\'Py 修改面板操作。');
+      if (game.engine === 'NDS' && action === 'nds') {
+        const sub = parts[4] || '';
+        if (req.method === 'GET' && !sub) {
+          return send(res, 200, { game: publicGame(game), config: publicNdsConfig(), ...buildNdsCheats(game) });
+        }
+        if (req.method === 'GET' && sub === 'export') {
+          const fmt = url.searchParams.get('format') === 'dct' ? 'dct' : 'mch';
+          const { cheats } = buildNdsCheats(game);
+          const stem = path.basename(game.romPath || game.name, path.extname(game.romPath || '.nds'));
+          const content = fmt === 'dct' ? nds.formatDeSmuME(cheats) : nds.formatMelonDS(cheats);
+          return send(res, 200, { fileName: `${stem}.${fmt}`, content });
+        }
+        if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
+        if (sub === 'toggle') {
+          const { id: cheatId, enabled } = await bodyJson(req);
+          if (typeof cheatId !== 'string' || !cheatId) throw new Error('金手指编号无效。');
+          const { cheats } = buildNdsCheats(game);
+          const target = cheats.find(c => c.id === cheatId);
+          if (!target) throw new Error('找不到对应的金手指项。');
+          const saved = readNdsState(game.id);
+          const nextEnabled = !!enabled;
+          if (target.source === 'custom') {
+            const item = saved.customCheats.find(c => c.id === cheatId);
+            if (item) item.enabled = nextEnabled;
+          } else {
+            const en = new Set(saved.enabledIds);
+            const dis = new Set(saved.disabledIds);
+            if (nextEnabled) {
+              if (target.oneHot) {
+                for (const sibling of cheats) {
+                  if (sibling.source === 'db' && sibling.folder === target.folder && sibling.id !== target.id) {
+                    en.delete(sibling.id);
+                    dis.add(sibling.id);
+                  }
+                }
+              }
+              en.add(cheatId);
+              dis.delete(cheatId);
+            } else {
+              en.delete(cheatId);
+              dis.add(cheatId);
+            }
+            saved.enabledIds = [...en];
+            saved.disabledIds = [...dis];
+          }
+          writeJson(ndsCheatFile(game.id), saved);
+          return send(res, 200, { game: publicGame(game), ...buildNdsCheats(game) });
+        }
+        if (sub === 'custom') {
+          const input = await bodyJson(req);
+          const name = String(input.name || '').trim();
+          if (!name || name.length > 120) throw new Error('请输入 1–120 字的金手指名称。');
+          const folder = String(input.folder || '自定义金手指').trim().slice(0, 60) || '自定义金手指';
+          const note = String(input.note || '').trim().slice(0, 300);
+          const codes = nds.normalizeCodes(input.codes);
+          const saved = readNdsState(game.id);
+          const existing = input.id ? saved.customCheats.find(c => c.id === input.id) : null;
+          if (existing) {
+            existing.name = name;
+            existing.folder = folder;
+            existing.note = note;
+            existing.codes = codes;
+            if ('enabled' in input) existing.enabled = !!input.enabled;
+          } else {
+            saved.customCheats.unshift({
+              id: 'custom-' + crypto.randomUUID().slice(0, 8),
+              folder,
+              name,
+              note,
+              codes,
+              enabled: input.enabled !== false
+            });
+          }
+          writeJson(ndsCheatFile(game.id), saved);
+          return send(res, 200, { game: publicGame(game), ...buildNdsCheats(game) });
+        }
+        if (sub === 'delete-custom') {
+          const { id: cheatId } = await bodyJson(req);
+          const saved = readNdsState(game.id);
+          saved.customCheats = saved.customCheats.filter(c => c.id !== cheatId);
+          writeJson(ndsCheatFile(game.id), saved);
+          return send(res, 200, { game: publicGame(game), ...buildNdsCheats(game) });
+        }
+        if (sub === 'sync') {
+          const input = await bodyJson(req);
+          const cfg = readNdsConfig();
+          const { cheats } = buildNdsCheats(game);
+          const preferred = input.format === 'desmume' || input.format === 'melonds' ? input.format : undefined;
+          const result = nds.syncCheatsToEmulator(game, cheats, cfg.emulatorPath, preferred);
+          return send(res, 200, result);
+        }
+        return send(res, 404, { error: '接口不存在。' });
+      }
+      if (game.engine === 'NDS' && !['state','launch','saves','remove'].includes(action))
+        throw new Error('NDS 游戏请使用金手指面板操作。');
       if (game.launchOnly && action==='offline') {
         if(req.method==='GET')return send(res,200,saves.inspect(game));
         if(req.method==='POST')return send(res,200,saves.update(game,await bodyJson(req)));
@@ -398,20 +743,33 @@ async function handler(req, res) {
         return send(res, 200, { queued: changes.length });
       }
       if (action === 'saves') {
-        const dir = path.join(path.dirname(gameFiles(game.dir).js),'save');
+        const dir = game.engine === 'NDS' ? game.dir : game.engine === 'RenPy' ? renpy.findSavesDir(game.dir) : path.join(path.dirname(gameFiles(game.dir).js),'save');
         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw Error('未找到默认 save 文件夹，请先在游戏中存档或检查自定义存档路径。');
         execFile(path.join(process.env.SystemRoot,'explorer.exe'),[dir]);
         return send(res,200,{ok:true});
       }
-      if (action === 'mount') { mount(game); return send(res, 200, { ok: true }); }
-      if (action === 'unmount') { unmount(game); return send(res, 200, { ok: true }); }
+      if (action === 'mount') {
+        if (game.engine === 'RenPy') renpy.mount(game.dir, readRenpyOptions(game.id));
+        else mount(game);
+        return send(res, 200, { ok: true });
+      }
+      if (action === 'unmount') {
+        if (game.engine === 'RenPy') renpy.unmount(game.dir);
+        else unmount(game);
+        return send(res, 200, { ok: true });
+      }
       if (action === 'launch' || action === 'numbers') { await launch(game,action === 'numbers'); return send(res, 200, { ok: true }); }
       if (action === 'remove') {
-        if (installed(game)) unmount(game);
+        if (installed(game)) {
+          if (game.engine === 'RenPy') renpy.unmount(game.dir);
+          else unmount(game);
+        }
         games = games.filter(g => g.id !== game.id);
         writeJson(GAMES_FILE, games);
         sessions.delete(game.id); queues.delete(game.id);
         try { fs.unlinkSync(configFile(game.id)); } catch {}
+        try { fs.unlinkSync(ndsCheatFile(game.id)); } catch {}
+        try { fs.unlinkSync(renpyConfigFile(game.id)); } catch {}
         return send(res, 200, { ok: true });
       }
       if (action === 'settings') {

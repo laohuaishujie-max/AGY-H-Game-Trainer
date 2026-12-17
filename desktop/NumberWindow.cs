@@ -2,21 +2,69 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-// The only target is the local Unity player started by this window.
-// Neither addresses nor process IDs are accepted as input or exported.
+enum ValueKind {
+    Int32 = 0,
+    Float = 1,
+    Double = 2,
+    Int16 = 3
+}
+
+enum CompareOp {
+    Exact,
+    Unknown,
+    Increased,
+    Decreased,
+    Unchanged,
+    Changed
+}
+
+struct HitItem {
+    public long Address;
+    public double LastValue;
+}
+
+sealed class LockedEntry {
+    public long Address;
+    public ValueKind Kind;
+    public double Value;
+    public string Label;
+}
+
+// Local offline single-player memory scanner for the child game process started by this window.
 sealed class GameNumbers {
     readonly Process game;
-    List<long> hits = new List<long>();
-    int previous;
+    List<HitItem> hits = new List<HitItem>();
+    List<SnapshotChunk> snapshot = new List<SnapshotChunk>();
+    readonly List<LockedEntry> locks = new List<LockedEntry>();
+    readonly object lockSync = new object();
+    ValueKind kind = ValueKind.Int32;
+    double previous;
     bool narrowed;
-    public int Count { get { return hits.Count; } }
-    public bool Ready { get { return narrowed && hits.Count == 1 && !game.HasExited; } }
+    bool hasSnapshot;
+    const long MaxSnapshotBytes = 512L * 1024 * 1024;
+    const int MaxHits = 300000;
+
+    sealed class SnapshotChunk {
+        public long Start;
+        public byte[] Data;
+    }
+
+    public int Count { get { return hasSnapshot ? -1 : hits.Count; } }
+    public bool HasSnapshot { get { return hasSnapshot; } }
+    public bool HasCandidates { get { return hasSnapshot || hits.Count > 0; } }
+    public bool Ready { get { return !hasSnapshot && narrowed && hits.Count == 1 && !game.HasExited; } }
+    public ValueKind CurrentKind { get { return kind; } }
+    public IReadOnlyList<HitItem> Hits { get { return hits; } }
+
     public GameNumbers(Process child) { game = child; }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -34,154 +82,482 @@ sealed class GameNumbers {
     static extern bool WriteProcessMemory(IntPtr handle, IntPtr address, byte[] data, UIntPtr size, out UIntPtr written);
 
     static bool Writable(Region r) {
-        return r.state == 0x1000 && r.type == 0x20000 && r.protection == 4;
+        return r.state == 0x1000 && r.type == 0x20000 && (r.protection == 4 || r.protection == 0x40);
     }
     readonly UIntPtr regionSize = (UIntPtr)Marshal.SizeOf(typeof(Region));
+
+    static int WidthOf(ValueKind k) {
+        switch (k) {
+            case ValueKind.Int16: return 2;
+            case ValueKind.Double: return 8;
+            default: return 4;
+        }
+    }
+
+    static double Decode(byte[] buf, int offset, ValueKind k) {
+        switch (k) {
+            case ValueKind.Int16: return BitConverter.ToInt16(buf, offset);
+            case ValueKind.Float: return BitConverter.ToSingle(buf, offset);
+            case ValueKind.Double: return BitConverter.ToDouble(buf, offset);
+            default: return BitConverter.ToInt32(buf, offset);
+        }
+    }
+
+    static byte[] Encode(double value, ValueKind k) {
+        switch (k) {
+            case ValueKind.Int16:
+                if (value < short.MinValue || value > short.MaxValue) throw new Exception("16 位整数范围为 -32768 到 32767。");
+                return BitConverter.GetBytes((short)Math.Round(value));
+            case ValueKind.Float:
+                if (double.IsNaN(value) || double.IsInfinity(value)) throw new Exception("请输入有效小数。");
+                return BitConverter.GetBytes((float)value);
+            case ValueKind.Double:
+                if (double.IsNaN(value) || double.IsInfinity(value)) throw new Exception("请输入有效小数。");
+                return BitConverter.GetBytes(value);
+            default:
+                if (value < int.MinValue || value > int.MaxValue) throw new Exception("32 位整数超出范围。");
+                return BitConverter.GetBytes((int)Math.Round(value));
+        }
+    }
+
+    static bool MatchesExact(double actual, double target, ValueKind k, bool fuzzyFloat) {
+        if (double.IsNaN(actual) || double.IsInfinity(actual)) return false;
+        if (k == ValueKind.Float || k == ValueKind.Double) {
+            double tol = fuzzyFloat ? 0.5 : 0.01;
+            return Math.Abs(actual - target) < tol;
+        }
+        return actual == Math.Round(target);
+    }
+
+    static bool MatchesCompare(double cur, double prev, CompareOp op, ValueKind k) {
+        if (double.IsNaN(cur) || double.IsInfinity(cur) || double.IsNaN(prev) || double.IsInfinity(prev)) return false;
+        double eps = (k == ValueKind.Float || k == ValueKind.Double) ? 1e-4 : 0.0;
+        switch (op) {
+            case CompareOp.Increased: return cur > prev + eps;
+            case CompareOp.Decreased: return cur < prev - eps;
+            case CompareOp.Unchanged: return Math.Abs(cur - prev) <= eps;
+            case CompareOp.Changed: return Math.Abs(cur - prev) > eps;
+            default: return false;
+        }
+    }
+
     bool Read(long address, byte[] buf, int length) {
         UIntPtr bytes;
         return ReadProcessMemory(game.Handle, new IntPtr(address), buf, (UIntPtr)length, out bytes)
             && bytes.ToUInt64() == (ulong)length;
     }
+
+    public bool TryReadValue(long address, ValueKind k, out double value) {
+        value = 0;
+        if (game.HasExited) return false;
+        int w = WidthOf(k);
+        var buf = new byte[w];
+        if (!Read(address, buf, w)) return false;
+        value = Decode(buf, 0, k);
+        return !double.IsNaN(value) && !double.IsInfinity(value);
+    }
+
+    // Backward-compatible Int32 exact search used by TestNumbers.cs.
     public void Search(int value, bool refine, CancellationToken cancel) {
-        narrowed=false;
-        if(!refine)hits.Clear();
-        if (game.HasExited) throw new Exception("游戏已退出。请从魔盒重新启动。");
         if (value < 0 || (!refine && value == 0)) throw new Exception("首次请输入大于 0 的整数。");
         if (refine && (hits.Count == 0 || previous == value)) throw new Exception("请在游戏中改变数值，再输入新的数字。");
-        var next = new List<long>();
-        if (refine) {
-            var buf = new byte[4];
-            foreach (long pos in hits) {
-                cancel.ThrowIfCancellationRequested();
-                if (Read(pos,buf,4) && BitConverter.ToInt32(buf,0)==value) next.Add(pos);
-            }
-        } else {
-            var buf = new byte[1024*1024];
-            long end = 0, scanned = 0;
+        Scan(ValueKind.Int32, CompareOp.Exact, value, refine, false, cancel);
+    }
+
+    public void Scan(ValueKind targetKind, CompareOp op, double value, bool refine, bool fuzzyFloat, CancellationToken cancel) {
+        narrowed = false;
+        if (game.HasExited) throw new Exception("游戏已退出。请从魔盒重新启动。");
+        if (!refine) {
+            hits.Clear();
+            snapshot.Clear();
+            hasSnapshot = false;
+            kind = targetKind;
+        }
+        int width = WidthOf(kind);
+
+        if (op == CompareOp.Unknown) {
+            if (refine) throw new Exception("「未知初始值」仅用于首次扫描。");
+            var chunks = new List<SnapshotChunk>();
+            long end = 0, total = 0;
             Region r;
-            while (VirtualQueryEx(game.Handle,new IntPtr(end),out r,regionSize)!=UIntPtr.Zero) {
+            while (VirtualQueryEx(game.Handle, new IntPtr(end), out r, regionSize) != UIntPtr.Zero) {
                 long start = r.start.ToInt64();
                 long limit = start + (long)r.size.ToUInt64();
                 if (limit <= end) break;
                 end = limit;
                 if (!Writable(r)) continue;
-                for (long pos=start; pos<end; pos+=buf.Length) {
+                for (long pos = start; pos < end; pos += 1024 * 1024) {
                     cancel.ThrowIfCancellationRequested();
-                    int len=(int)Math.Min(buf.Length,end-pos);
-                    if (!Read(pos,buf,len)) continue;
-                    scanned+=len;
-                    for(int j=0;j+4<=len;j+=4) {
-                        if (buf[j]!=(byte)value || BitConverter.ToInt32(buf,j)!=value) continue;
-                        if (next.Count>=250000) throw new Exception("匹配过多。请先改变余额，换一个较大的数值重新搜索。");
-                        next.Add(pos+j);
+                    int len = (int)Math.Min(1024 * 1024, end - pos);
+                    if (total + len > MaxSnapshotBytes) break;
+                    var buf = new byte[len];
+                    if (!Read(pos, buf, len)) continue;
+                    chunks.Add(new SnapshotChunk { Start = pos, Data = buf });
+                    total += len;
+                }
+                if (total >= MaxSnapshotBytes) break;
+            }
+            if (chunks.Count == 0) throw new Exception("没有可读取的游戏数据，当前环境不支持。");
+            snapshot = chunks;
+            hasSnapshot = true;
+            return;
+        }
+
+        var next = new List<HitItem>();
+        if (refine && hasSnapshot) {
+            foreach (var chunk in snapshot) {
+                cancel.ThrowIfCancellationRequested();
+                var curBuf = new byte[chunk.Data.Length];
+                if (!Read(chunk.Start, curBuf, curBuf.Length)) continue;
+                for (int j = 0; j + width <= curBuf.Length; j += width) {
+                    double prevVal = Decode(chunk.Data, j, kind);
+                    double curVal = Decode(curBuf, j, kind);
+                    bool ok = op == CompareOp.Exact
+                        ? MatchesExact(curVal, value, kind, fuzzyFloat)
+                        : MatchesCompare(curVal, prevVal, op, kind);
+                    if (!ok) continue;
+                    if (next.Count >= MaxHits) throw new Exception("匹配过多（超过 30 万项）。请再改变一次数值，或改用精确数值搜索。");
+                    next.Add(new HitItem { Address = chunk.Start + j, LastValue = curVal });
+                }
+            }
+            snapshot.Clear();
+            hasSnapshot = false;
+        } else if (refine) {
+            if (hits.Count == 0) throw new Exception("请先执行首次搜索。");
+            var buf = new byte[width];
+            foreach (var h in hits) {
+                cancel.ThrowIfCancellationRequested();
+                if (!Read(h.Address, buf, width)) continue;
+                double curVal = Decode(buf, 0, kind);
+                bool ok = op == CompareOp.Exact
+                    ? MatchesExact(curVal, value, kind, fuzzyFloat)
+                    : MatchesCompare(curVal, h.LastValue, op, kind);
+                if (ok) next.Add(new HitItem { Address = h.Address, LastValue = curVal });
+            }
+        } else {
+            if (op != CompareOp.Exact) throw new Exception("首次扫描请选择「精确数值」或「未知初始值」。");
+            var buf = new byte[1024 * 1024];
+            long end = 0, scanned = 0;
+            int targetInt = kind == ValueKind.Int32 ? (int)Math.Round(value) : 0;
+            byte firstByte = (byte)targetInt;
+            Region r;
+            while (VirtualQueryEx(game.Handle, new IntPtr(end), out r, regionSize) != UIntPtr.Zero) {
+                long start = r.start.ToInt64();
+                long limit = start + (long)r.size.ToUInt64();
+                if (limit <= end) break;
+                end = limit;
+                if (!Writable(r)) continue;
+                for (long pos = start; pos < end; pos += buf.Length) {
+                    cancel.ThrowIfCancellationRequested();
+                    int len = (int)Math.Min(buf.Length, end - pos);
+                    if (!Read(pos, buf, len)) continue;
+                    scanned += len;
+                    for (int j = 0; j + width <= len; j += width) {
+                        if (kind == ValueKind.Int32 && buf[j] != firstByte) continue;
+                        double actual = Decode(buf, j, kind);
+                        if (!MatchesExact(actual, value, kind, fuzzyFloat)) continue;
+                        if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
+                        next.Add(new HitItem { Address = pos + j, LastValue = actual });
                     }
                 }
             }
-            if(scanned==0) throw new Exception("没有可读取的游戏数据，当前环境不支持。");
+            if (scanned == 0) throw new Exception("没有可读取的游戏数据，当前环境不支持。");
         }
         if (game.HasExited) throw new Exception("游戏已退出，搜索已停止。");
-        hits=next; previous=value; narrowed=refine;
+        hits = next;
+        previous = value;
+        narrowed = refine;
     }
+
+    // Backward-compatible single write used by TestNumbers.cs.
     public void Write(int value) {
-        if (!Ready || value<0 || value==previous) throw new Exception("请先筛选到唯一结果，并输入不同的新值。");
-        long pos=hits[0];
+        if (!Ready || value < 0 || value == previous) throw new Exception("请先筛选到唯一结果，并输入不同的新值。");
+        WriteAddress(hits[0].Address, ValueKind.Int32, value, true, previous);
+        hits[0] = new HitItem { Address = hits[0].Address, LastValue = value };
+        previous = value;
+        narrowed = true;
+    }
+
+    public void WriteHit(int index, double value) {
+        if (game.HasExited) throw new Exception("游戏已退出。");
+        if (index < 0 || index >= hits.Count) throw new Exception("请选择要修改的候选条目。");
+        var h = hits[index];
+        WriteAddress(h.Address, kind, value, false, 0);
+        hits[index] = new HitItem { Address = h.Address, LastValue = value };
+        previous = value;
+    }
+
+    public void WriteAddress(long pos, ValueKind k, double value, bool verifyPrevious, double expectedPrev) {
+        if (game.HasExited) throw new Exception("游戏已退出。");
+        int w = WidthOf(k);
         Region r; UIntPtr bytes;
-        byte[] buf=new byte[4];
-        narrowed=false;
-        if (VirtualQueryEx(game.Handle,new IntPtr(pos),out r,regionSize)==UIntPtr.Zero || !Writable(r)
-            || !Read(pos,buf,4) || BitConverter.ToInt32(buf,0)!=previous)
+        byte[] buf = new byte[w];
+        if (verifyPrevious) narrowed = false;
+        if (VirtualQueryEx(game.Handle, new IntPtr(pos), out r, regionSize) == UIntPtr.Zero || !Writable(r) || !Read(pos, buf, w))
+            throw new Exception("目标内存状态已变化，未写入。请重新搜索。");
+        if (verifyPrevious && !MatchesExact(Decode(buf, 0, k), expectedPrev, k, false))
             throw new Exception("原数值或游戏状态已变化，未写入。请重新搜索。");
-        if (!WriteProcessMemory(game.Handle,new IntPtr(pos),BitConverter.GetBytes(value),(UIntPtr)4,out bytes)
-            || bytes.ToUInt64()!=4 || !Read(pos,buf,4) || BitConverter.ToInt32(buf,0)!=value)
+        byte[] encoded = Encode(value, k);
+        if (!WriteProcessMemory(game.Handle, new IntPtr(pos), encoded, (UIntPtr)w, out bytes)
+            || bytes.ToUInt64() != (ulong)w || !Read(pos, buf, w))
             throw new Exception("无法确认写入结果，请返回游戏核对。");
-        previous=value;
-        narrowed=true;
+        if (!MatchesExact(Decode(buf, 0, k), value, k, false))
+            throw new Exception("无法确认写入结果，请返回游戏核对。");
+    }
+
+    public void SetLock(long address, ValueKind k, double value, string label) {
+        WriteAddress(address, k, value, false, 0);
+        lock (lockSync) {
+            var existing = locks.Find(x => x.Address == address);
+            if (existing != null) {
+                existing.Kind = k;
+                existing.Value = value;
+                existing.Label = label;
+            } else {
+                locks.Add(new LockedEntry { Address = address, Kind = k, Value = value, Label = label });
+            }
+        }
+    }
+
+    public void RemoveLock(long address) {
+        lock (lockSync) locks.RemoveAll(x => x.Address == address);
+    }
+
+    public bool IsLocked(long address) {
+        lock (lockSync) return locks.Exists(x => x.Address == address);
+    }
+
+    public List<LockedEntry> GetLocks() {
+        lock (lockSync) return new List<LockedEntry>(locks);
+    }
+
+    public void TickLocks() {
+        if (game.HasExited) return;
+        List<LockedEntry> copy;
+        lock (lockSync) {
+            if (locks.Count == 0) return;
+            copy = new List<LockedEntry>(locks);
+        }
+        foreach (var entry in copy) {
+            try {
+                byte[] encoded = Encode(entry.Value, entry.Kind);
+                UIntPtr written;
+                WriteProcessMemory(game.Handle, new IntPtr(entry.Address), encoded, (UIntPtr)encoded.Length, out written);
+            } catch { }
+        }
     }
 }
 
 sealed class NumberWindow : Form {
     readonly Process game;
     readonly GameNumbers numbers;
-    readonly NumericUpDown current = Field(), target = Field();
-    readonly Button first = ButtonFor("首次搜索"), next = ButtonFor("再次筛选"), apply = ButtonFor("写入并回读");
-    readonly Label status = new Label {AutoSize=true, MaximumSize=new Size(500,0)};
+    readonly ComboBox typeBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 148 };
+    readonly TextBox current = new TextBox { Width = 148, Font = new Font("Microsoft YaHei", 11) };
+    readonly TextBox target = new TextBox { Width = 148, Font = new Font("Microsoft YaHei", 11) };
+    readonly CheckBox fuzzyCheck = new CheckBox { Text = "小数取整近似", AutoSize = true, Checked = true };
+    readonly Button firstBtn = ButtonFor("首次精确搜索");
+    readonly Button unknownBtn = ButtonFor("未知初始值");
+    readonly Button nextExactBtn = ButtonFor("再次精确筛选");
+    readonly Button incBtn = ButtonFor("变大 ↑");
+    readonly Button decBtn = ButtonFor("变小 ↓");
+    readonly Button sameBtn = ButtonFor("不变 =");
+    readonly Button applyBtn = ButtonFor("写入选中项");
+    readonly Button lockBtn = ButtonFor("锁定 / 解锁");
+    readonly Button clearLockBtn = ButtonFor("清空全部锁定");
+    readonly ListView list = new ListView { View = View.Details, FullRowSelect = true, GridLines = true, Width = 540, Height = 170 };
+    readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(540, 0) };
+    readonly System.Windows.Forms.Timer freezeTimer = new System.Windows.Forms.Timer { Interval = 150 };
     readonly CancellationTokenSource cancel = new CancellationTokenSource();
-    static NumericUpDown Field() {return new NumericUpDown {Width=156,Maximum=int.MaxValue,Font=new Font("Microsoft YaHei",12)};}
+
     static Button ButtonFor(string label) {
-        return new Button {Text=label,AutoSize=true,FlatStyle=FlatStyle.Flat,Padding=new Padding(7,1,7,1),BackColor=Color.FromArgb(32,80,70),ForeColor=Color.White};
+        return new Button { Text = label, AutoSize = true, FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 2, 8, 2), BackColor = Color.FromArgb(32, 80, 70), ForeColor = Color.White };
     }
-    static FlowLayoutPanel Row(string label,Control field,params Button[] buttons) {
-        var row=new FlowLayoutPanel {AutoSize=true,WrapContents=false,Margin=new Padding(0,8,0,8)};
-        row.Controls.Add(new Label {Text=label,AutoSize=true,Margin=new Padding(0,7,12,0)});
-        row.Controls.Add(field);
-        row.Controls.AddRange(buttons);
+
+    static FlowLayoutPanel Row(params Control[] controls) {
+        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(560, 0), Margin = new Padding(0, 6, 0, 6) };
+        row.Controls.AddRange(controls);
         return row;
     }
+
     NumberWindow(Process child) {
-        game=child;
-        numbers=new GameNumbers(child);
-        Text="绅士魔盒 · 单机数值搜索";
-        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        StartPosition=FormStartPosition.CenterScreen;
-        AutoSize=true; AutoSizeMode=AutoSizeMode.GrowAndShrink;
-        MaximizeBox=false;
-        Font=new Font("Microsoft YaHei",10);
-        BackColor=Color.FromArgb(249,248,241); ForeColor=Color.FromArgb(23,68,60);
-        var panel=new FlowLayoutPanel {FlowDirection=FlowDirection.TopDown,AutoSize=true,WrapContents=false,Padding=new Padding(22)};
-        panel.Controls.Add(new Label {Text=game.ProcessName+"  ·  32 位整数",AutoSize=true,MaximumSize=new Size(510,0),Font=new Font(Font.FontFamily,14,FontStyle.Bold)});
-        panel.Controls.Add(new Label {AutoSize=true,MaximumSize=new Size(505,0),Text="进入单机存档后输入金币余额。消费或获得金币后，输入变化后的余额并再次筛选，直到只剩一项。切换存档后请重新搜索。"});
-        panel.Controls.Add(Row("当前数值",current,first,next));
-        panel.Controls.Add(Row("目标数值",target,apply));
+        game = child;
+        numbers = new GameNumbers(child);
+        Text = "绅士魔盒 · 通用单机数值修改器";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        MaximizeBox = false;
+        Font = new Font("Microsoft YaHei", 9.5f);
+        BackColor = Color.FromArgb(249, 248, 241); ForeColor = Color.FromArgb(23, 68, 60);
+
+        typeBox.Items.AddRange(new object[] { "32位整数 (金币/资源)", "Float 小数 (ACT血/体)", "Double 双精度", "16位整数 (属性/道具)" });
+        typeBox.SelectedIndex = 0;
+
+        list.Columns.Add("编号", 58);
+        list.Columns.Add("当前值", 150);
+        list.Columns.Add("上次值", 150);
+        list.Columns.Add("锁定状态", 160);
+
+        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(20) };
+        panel.Controls.Add(new Label { Text = game.ProcessName + "  ·  通用内存搜索 & 数值锁定", AutoSize = true, MaximumSize = new Size(540, 0), Font = new Font(Font.FontFamily, 13, FontStyle.Bold) });
+        panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(540, 0), Text = "适用于 ACT / RPG / SLG / ADV 单机游戏。已知数字用「首次精确搜索」；血条无数字时用「未知初始值」再配合「变小 / 变大 / 不变」筛选，筛到少量项后即可修改或锁定。" });
+        panel.Controls.Add(Row(new Label { Text = "数据类型", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, typeBox, fuzzyCheck));
+        panel.Controls.Add(Row(new Label { Text = "当前数值", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, current, firstBtn, unknownBtn));
+        panel.Controls.Add(Row(nextExactBtn, incBtn, decBtn, sameBtn));
+        panel.Controls.Add(list);
+        panel.Controls.Add(Row(new Label { Text = "目标数值", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, target, applyBtn, lockBtn, clearLockBtn));
         panel.Controls.Add(status);
         Controls.Add(panel);
-        status.Text="请先另存进度。唯一匹配仍可能是显示缓存，修改后请在游戏内确认。";
-        next.Enabled=apply.Enabled=false;
-        first.Click+=async delegate {await Scan(false);};
-        next.Click+=async delegate {await Scan(true);};
-        apply.Click+=delegate {
-            if(MessageBox.Show(this,"只写入当前游戏的一个整数，可能误改。已另存进度，确认改成 "+target.Value+"？",Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-            try {numbers.Write((int)target.Value);current.Value=target.Value;status.Text="已回读 "+target.Value+"，请回到游戏核对实际余额。";}
-            catch(Exception e){status.Text=e.Message;}
+
+        status.Text = "请先另存游戏进度。首次搜索支持精确数值或未知初始值（血条/体力条）。";
+        firstBtn.Click += async delegate { await RunScan(CompareOp.Exact, false); };
+        unknownBtn.Click += async delegate { await RunScan(CompareOp.Unknown, false); };
+        nextExactBtn.Click += async delegate { await RunScan(CompareOp.Exact, true); };
+        incBtn.Click += async delegate { await RunScan(CompareOp.Increased, true); };
+        decBtn.Click += async delegate { await RunScan(CompareOp.Decreased, true); };
+        sameBtn.Click += async delegate { await RunScan(CompareOp.Unchanged, true); };
+        applyBtn.Click += delegate { ApplyTarget(false); };
+        lockBtn.Click += delegate { ApplyTarget(true); };
+        clearLockBtn.Click += delegate {
+            foreach (var l in numbers.GetLocks()) numbers.RemoveLock(l.Address);
+            RefreshList();
+            status.Text = "已清空全部数值锁定。";
             UpdateButtons();
         };
-        FormClosing+=delegate {cancel.Cancel();};
-        game.SynchronizingObject=this;
-        game.Exited+=delegate {if(!IsDisposed)Close();};
-        Shown+=delegate {game.EnableRaisingEvents=true;if(game.HasExited)Close();};
+        list.SelectedIndexChanged += delegate { UpdateButtons(); };
+
+        freezeTimer.Tick += delegate { numbers.TickLocks(); };
+        freezeTimer.Start();
+
+        FormClosing += delegate { freezeTimer.Stop(); cancel.Cancel(); };
+        game.SynchronizingObject = this;
+        game.Exited += delegate { freezeTimer.Stop(); if (!IsDisposed) Close(); };
+        Shown += delegate { game.EnableRaisingEvents = true; if (game.HasExited) Close(); UpdateButtons(); };
     }
-    void UpdateButtons(){
-        first.Enabled=current.Enabled=true;
-        next.Enabled=numbers.Count>0;
-        apply.Enabled=numbers.Ready;
+
+    ValueKind SelectedKind() { return (ValueKind)typeBox.SelectedIndex; }
+
+    bool TryParseNumber(string text, out double val) {
+        return double.TryParse((text ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out val)
+            && !double.IsNaN(val) && !double.IsInfinity(val);
     }
-    async Task Scan(bool refine){
-        int value=(int)current.Value;
-        first.Enabled=next.Enabled=apply.Enabled=current.Enabled=false;
-        status.Text="搜索中…";
-        try{
-            await Task.Run(()=>numbers.Search(value,refine,cancel.Token));
-            status.Text=numbers.Count==0?"未找到匹配值。请核对余额或重新搜索。":
-                numbers.Ready?"仅剩 1 项。请输入目标值，写入前请确认已备份。":
-                "匹配 "+numbers.Count+" 项。请改变游戏里的数值，再次筛选。";
-        }catch(Exception e){if(!IsDisposed)status.Text=e.Message;}
-        if(!IsDisposed)UpdateButtons();
+
+    void UpdateButtons() {
+        bool hasCand = numbers.HasCandidates;
+        firstBtn.Enabled = unknownBtn.Enabled = current.Enabled = typeBox.Enabled = true;
+        nextExactBtn.Enabled = incBtn.Enabled = decBtn.Enabled = sameBtn.Enabled = hasCand;
+        bool hasRow = list.SelectedIndices.Count > 0 || (!numbers.HasSnapshot && numbers.Count == 1);
+        applyBtn.Enabled = lockBtn.Enabled = hasRow && !game.HasExited;
+        clearLockBtn.Enabled = numbers.GetLocks().Count > 0;
     }
-    [STAThread] static void Main(string[] args){
+
+    void RefreshList() {
+        list.BeginUpdate();
+        list.Items.Clear();
+        if (!numbers.HasSnapshot && numbers.Hits.Count > 0 && numbers.Hits.Count <= 50) {
+            for (int i = 0; i < numbers.Hits.Count; i++) {
+                var h = numbers.Hits[i];
+                double live;
+                string curStr = numbers.TryReadValue(h.Address, numbers.CurrentKind, out live) ? live.ToString("G9", CultureInfo.InvariantCulture) : "(不可读)";
+                var item = new ListViewItem("#" + (i + 1));
+                item.SubItems.Add(curStr);
+                item.SubItems.Add(h.LastValue.ToString("G9", CultureInfo.InvariantCulture));
+                item.SubItems.Add(numbers.IsLocked(h.Address) ? "● 已锁定" : "未锁定");
+                item.Tag = i;
+                list.Items.Add(item);
+            }
+            if (list.Items.Count == 1) list.Items[0].Selected = true;
+        }
+        list.EndUpdate();
+    }
+
+    async Task RunScan(CompareOp op, bool refine) {
+        double val = 0;
+        if (op == CompareOp.Exact && !TryParseNumber(current.Text, out val)) {
+            status.Text = "请输入有效的数字（支持整数和小数）。";
+            return;
+        }
+        var kind = SelectedKind();
+        bool fuzzy = fuzzyCheck.Checked && (kind == ValueKind.Float || kind == ValueKind.Double) && Math.Abs(val - Math.Round(val)) < 1e-6;
+        firstBtn.Enabled = unknownBtn.Enabled = nextExactBtn.Enabled = incBtn.Enabled = decBtn.Enabled = sameBtn.Enabled = applyBtn.Enabled = lockBtn.Enabled = false;
+        status.Text = op == CompareOp.Unknown ? "正在记录内存快照…" : "搜索中…";
+        try {
+            await Task.Run(() => numbers.Scan(kind, op, val, refine, fuzzy, cancel.Token));
+            RefreshList();
+            if (numbers.HasSnapshot) {
+                status.Text = "已记录初始快照。请回到游戏改变血量/体力/数值，再点击「变小 ↓」「变大 ↑」或「不变 =」。";
+            } else if (numbers.Count == 0) {
+                status.Text = "未找到匹配值。请核对数据类型或重新搜索。";
+            } else if (numbers.Count == 1) {
+                status.Text = "已定位到唯一结果！可在下方输入目标数值写入或锁定。";
+            } else if (numbers.Count <= 50) {
+                status.Text = "剩余 " + numbers.Count + " 项，已列在上方列表中。可继续筛选，或选中条目直接修改/锁定。";
+            } else {
+                status.Text = "匹配 " + numbers.Count + " 项。请改变游戏里的数值，继续筛选。";
+            }
+        } catch (Exception e) {
+            if (!IsDisposed) status.Text = e.Message;
+        }
+        if (!IsDisposed) UpdateButtons();
+    }
+
+    void ApplyTarget(bool toggleLock) {
+        int idx = list.SelectedIndices.Count > 0 ? list.SelectedIndices[0] : (numbers.Count == 1 ? 0 : -1);
+        if (idx < 0 || idx >= numbers.Hits.Count) {
+            status.Text = "请先在列表中选中一个条目。";
+            return;
+        }
+        long addr = numbers.Hits[idx].Address;
+        if (toggleLock && numbers.IsLocked(addr)) {
+            numbers.RemoveLock(addr);
+            RefreshList();
+            status.Text = "已取消第 #" + (idx + 1) + " 项的锁定。";
+            UpdateButtons();
+            return;
+        }
+        double val;
+        if (!TryParseNumber(target.Text, out val)) {
+            status.Text = "请先输入有效的目标数值。";
+            return;
+        }
+        try {
+            if (toggleLock) {
+                numbers.SetLock(addr, numbers.CurrentKind, val, "#" + (idx + 1));
+                status.Text = "已锁定第 #" + (idx + 1) + " 项为 " + val + "（自动保持数值）。";
+            } else {
+                numbers.WriteHit(idx, val);
+                status.Text = "已写入 " + val + " 并回读成功，请回到游戏确认。";
+            }
+            RefreshList();
+        } catch (Exception e) {
+            status.Text = e.Message;
+        }
+        UpdateButtons();
+    }
+
+    static string ShortHash(string text) {
+        using (var sha = SHA256.Create()) {
+            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToLowerInvariant()));
+            return BitConverter.ToString(bytes, 0, 8).Replace("-", "");
+        }
+    }
+
+    [STAThread] static void Main(string[] args) {
         Application.EnableVisualStyles();
-        try{
-            if(args.Length!=1 || !Path.IsPathRooted(args[0]) || !args[0].EndsWith(".exe",StringComparison.OrdinalIgnoreCase))return;
-            string exe=Path.GetFullPath(args[0]), stem=Path.GetFileNameWithoutExtension(exe);
-            string dir=Path.GetDirectoryName(exe);
-            if(!File.Exists(Path.Combine(dir,"UnityPlayer.dll")) || !File.Exists(Path.Combine(dir,stem+"_Data","app.info")) || !File.Exists(exe))return;
+        try {
+            if (args.Length != 1 || !Path.IsPathRooted(args[0]) || !args[0].EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;
+            string exe = Path.GetFullPath(args[0]), stem = Path.GetFileNameWithoutExtension(exe);
+            string dir = Path.GetDirectoryName(exe);
+            if (!File.Exists(exe)) return;
             bool created;
-            using(var gate=new Mutex(true,"Local\\AGY-Unity-"+stem,out created)){
-                if(!created || Process.GetProcessesByName(stem).Length>0){
-                    MessageBox.Show("游戏已启动，请先退出游戏再使用「启动并搜索数值」。");return;
+            using (var gate = new Mutex(true, "Local\\AGY-Num-" + ShortHash(exe), out created)) {
+                if (!created) {
+                    MessageBox.Show("该游戏的数值搜索窗口已打开。"); return;
                 }
-                using(var child=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=dir})){
+                using (var child = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir })) {
                     Application.Run(new NumberWindow(child));
                 }
             }
-        }catch(Exception e){MessageBox.Show(e.Message,"绅士魔盒");}
+        } catch (Exception e) { MessageBox.Show(e.Message, "绅士魔盒"); }
     }
 }
