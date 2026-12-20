@@ -2,12 +2,13 @@
 
 面向 RPG Maker MV / MZ 制作的 18+ 单机游戏（黄油），支持在 Windows 本机实时调整游戏数据。打开即可使用，无需账号、设备码或激活码。游戏目录和每款游戏的设置保存在自己的电脑上。
 
-## 绅士魔盒 AGY Box 2.5 · Windows x64
+## 绅士魔盒 AGY Box 2.6 · Windows x64
 
-**[下载安装包](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v2.5.0/AGY-Box-2.5-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v2.5.0)
+**[下载安装包](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v2.6.0/AGY-Box-2.6-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v2.6.0)
 
 直接双击安装包即可覆盖升级，安装器会自动关闭并卸载旧版本，完整保留你的游戏库与设置。内置 Node.js，需要 Microsoft Edge WebView2 运行时。安装包未做数字签名。
 
+- **新增 Unreal Engine（虚幻引擎）专项支持**：自动识别虚幻引擎游戏并跳过外层启动壳，直连真正的 `*-Win64-Shipping.exe` 进程使用通用内存修改器；内置 **`.sav` 存档可视化编辑器**（支持标准 GVAS 及 UE4/UE5 多块 Zlib 压缩存档），提供「★ 常用精选」视图以及 **金钱/货币拉满、行动点/体力拉满、压力/不安清零、解锁商店/区域开关** 一键按钮，写入前自动检测游戏进程是否已关闭并自动备份原档。
 - **全玩法分类管理**：独立桌面窗口，支持按 **RPG / ACT / SLG / ADV / NDS / 其他** 分类筛选游戏、扫描本机、管理存档、切换中英日韩界面和自定义主页壁纸。
 - **NDS 掌机模拟器金手指**：支持扫描与添加 `.nds` ROM，导入 `usrcheat.dat` 金手指库（自动精确匹配 CRC32，并兼容汉化/改版 ROM 按 Game ID 匹配），支持单选分组互斥、手动添加自定义 Action Replay 代码，并一键同步写入 **melonDS (`.mch`)** / **DeSmuME (`.dct`)** 启动游戏。
 - **Ren'Py 引擎专项支持**：自动识别 Ren'Py 游戏，无损挂载 `zz_agy_trainer.rpy`（卸载还原自动清理，不修改任何原版文件）。支持游戏内按 `F8`（或 `Shift+G`）呼出魔盒浮窗修改变量/开关与尝试解锁画廊，并支持一键开启开发者模式（`Shift+D`）、控制台（`Shift+O`）、快进未读对话与强制回滚。
@@ -21,8 +22,9 @@
 
 **部分游戏暂未适配专用存档。** 能加入游戏库或启动游戏，不代表能直接解析离线加密存档。即使使用同一引擎，不同游戏和版本的存档格式也可能不同。
 
-| 引擎或平台 | 2.5 支持情况 |
+| 引擎或平台 | 2.6 支持情况 |
 | --- | --- |
+| Unreal Engine（虚幻引擎） | 自动直连 `*-Win64-Shipping.exe` 进行通用内存修改，支持标准 GVAS 与 UE4/UE5 多块 Zlib 压缩 `.sav` 存档可视化修改、一键拉满与自动备份。 |
 | RPG Maker MV / MZ | 兼容的游戏可挂载桥接进行实时修改。回想解锁依赖开关命名，独立画廊需另行适配。 |
 | Ren'Py（SLG / ADV） | 支持无损挂载游戏内 `F8` 修改菜单、开发者模式、控制台、快进未读与强制回滚。 |
 | Nintendo DS（`.nds`） | 支持 `usrcheat.dat` 金手指库匹配、自定义 AR 代码，并自动同步至 melonDS / DeSmuME。 |

@@ -188,7 +188,7 @@ html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
 <button id="feedbackBtn"><i>&#xE8BD;</i>问题反馈</button>
 <button id="supportBtn"><i>&#xEB51;</i>赞助作者</button>
 <button id="settingsBtn"><i>&#xE71D;</i>软件设置</button></nav>
-<div class="owner"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 2.5</small></div></div></aside>
+<div class="owner"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 2.6</small></div></div></aside>
 <main class="main"><div class="home"><h1>我的游戏<small id="total"></small></h1><div><button id="scanTop">扫描本机</button><button id="addNds">＋ 添加 NDS</button><button id="addGame" class="primary">＋ 添加游戏</button></div></div>
 <div id="library"><section class="hero" id="hero"></section><div class="listTitle"><h2>全部游戏</h2><select id="order"><option value="recent">按最近游玩排序</option><option value="name">按游戏名称排序</option></select></div><div class="genre-bar" id="genreBar"></div><div class="library" id="games"></div></div>
 <div id="content" hidden></div></main></div>
@@ -485,10 +485,10 @@ RPG · 角色扮演|RPG|RPG|RPG
     $('#total').textContent=games.length+' 款游戏';
     const recent=[...games].sort((a,b)=>Number(localStorage.getItem('last-'+b.id))-Number(localStorage.getItem('last-'+a.id)));
     const featured=recent.find(g=>localStorage.getItem('last-'+g.id)) || game || recent[0];
-    const engine=g=>g.engine==='NDS'?'Nintendo DS':g.engine==='RenPy'?"Ren'Py":g.launchOnly?g.engine:'RPG Maker '+g.engine;
+    const engine=g=>g.engine==='NDS'?'Nintendo DS':g.engine==='RenPy'?"Ren'Py":g.engine==='Unreal'?'Unreal Engine':g.launchOnly?g.engine:'RPG Maker '+g.engine;
     const ndsBadge=g=>g.enabledCheats?`金手指 · 已开 ${g.enabledCheats} 项`:'NDS 金手指';
     $('#hero').innerHTML=featured?`<small>${localStorage.getItem('last-'+featured.id)?'最近游玩':'当前游戏'}</small><h2 title="${esc(featured.name)}">${esc(featured.name)}</h2>
-      <p>${esc(featured.genre||'RPG')}　 ·　 ${esc(engine(featured))}　 ·　 ${featured.engine==='NDS'?ndsBadge(featured):featured.engine==='RenPy'?(featured.installed?'已挂载修改':'尚未挂载'):featured.launchOnly?offlineLabel(featured):featured.connected?'已连接':featured.installed?'桥接已挂载':'尚未挂载'}</p>
+      <p>${esc(featured.genre||'RPG')}　 ·　 ${esc(engine(featured))}　 ·　 ${featured.engine==='NDS'?ndsBadge(featured):featured.engine==='RenPy'?(featured.installed?'已挂载修改':'尚未挂载'):featured.engine==='Unreal'?'虚幻存档 / 内存':featured.launchOnly?offlineLabel(featured):featured.connected?'已连接':featured.installed?'桥接已挂载':'尚未挂载'}</p>
       <div><button data-start="${featured.id}">▶　启动游戏</button><button data-open="${featured.id}">打开修改面板</button></div>`:
       '<small>欢迎使用绅士魔盒</small><h2>添加你的第一款游戏</h2><p>选择游戏主程序所在的文件夹，或添加 .nds 游戏</p><div><button id="firstGame">＋　添加游戏</button><button id="findGames">扫描游戏</button></div>';
     if ($('#order').value==='name') recent.sort((a,b)=>a.name.localeCompare(b.name,'zh'));
@@ -500,7 +500,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     $('#games').innerHTML=shown.map((g,i)=>`<div class="librow" data-game="${g.id}">
       <span class="thumb ${i%3===1?'moon':i%3===2?'sun':''}">${g.engine==='NDS'?'🎮':['','☾','✿'][i%3]}</span>
       <strong title="${esc(g.name)}"><span class="genre-pill">${esc(g.genre||'RPG')}</span>${esc(g.name)}</strong><small>${esc(engine(g))}</small>
-      <em class="${g.launchOnly?'off':''}">${g.engine==='NDS'?ndsBadge(g):g.engine==='RenPy'?(g.installed?'已挂载修改':"Ren'Py 修改"):g.launchOnly?offlineLabel(g):'实时修改'}</em>
+      <em class="${g.launchOnly?'off':''}">${g.engine==='NDS'?ndsBadge(g):g.engine==='RenPy'?(g.installed?'已挂载修改':"Ren'Py 修改"):g.engine==='Unreal'?'虚幻存档 / 内存':g.launchOnly?offlineLabel(g):'实时修改'}</em>
       <button>修改面板</button></div>`).join('') ||
       (games.length ? `<div class="empty">「${esc(genreFilter)}」分类下暂无游戏。可在游戏的修改面板中切换分类标签。</div>` : '<div class="empty">游戏库暂时为空。添加游戏后，可以在这里启动游戏或打开修改面板。</div>');
   }
@@ -529,7 +529,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     $('#panelBtn').classList.add('active');
     render();
     const cur=selectedGame();
-    if(cur && !cur.launchOnly && cur.engine!=='NDS' && cur.engine!=='RenPy')loadState();
+    if(cur && !cur.launchOnly && !['NDS','RenPy','Unreal'].includes(cur.engine))loadState();
   }
   function modal(title,html){
     $('#modalTitle').textContent=title;
@@ -566,7 +566,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       if(!picked.path)return;
       note('正在扫描所选目录…');
       const {found}=await api('/api/scan','POST',{path:picked.path});
-      modal('扫描游戏',found.map((f,i)=>`<button data-found="${i}">${esc(f.name)} · ${esc(f.engine)}<br><small>${esc(f.root)}</small></button>`).join('')||'所选目录及其下三层未找到 MV、MZ、Ren\'Py、Unity 或 NDS 游戏。其他游戏请用「添加游戏」。');
+      modal('扫描游戏',found.map((f,i)=>`<button data-found="${i}">${esc(f.name)} · ${esc(f.engine)}<br><small>${esc(f.root)}</small></button>`).join('')||'所选目录及其下三层未找到 MV、MZ、Ren\'Py、Unreal、Unity 或 NDS 游戏。其他游戏请用「添加游戏」。');
       $('#bodyBox').onclick=async event=>{
         const btn=event.target.closest('[data-found]');
         if(!btn)return;
@@ -672,7 +672,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       <small id="offlineReport" hidden>当前版本未接通在线反馈，请导出邮件草稿并发送给作者。</small>
       <label>游戏名称<input id="reportName" list="titles" maxlength="200" required></label>
       <datalist id="titles">${games.map(g=>'<option value="'+esc(g.name)+'"></option>').join('')}</datalist>
-      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="2.5"></label></div>
+      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="2.6"></label></div>
       <label>问题描述<textarea id="description" rows="3" maxlength="3000" required placeholder="请描述操作步骤和遇到的问题"></textarea></label>
       <input type="file" hidden multiple id="screenFile" accept="image/png,image/jpeg,image/webp">
       <button type="button" id="attach">Ctrl+V 粘贴或多选截图（最多 9 张）</button>
@@ -756,7 +756,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       }
       throw Error('截图合计过大，请移除部分图片或导出邮件草稿。');
     }
-    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'2.5',description:$('#description').value.trim()};}
+    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'2.6',description:$('#description').value.trim()};}
     $('#draft').onclick=()=>{
       if(!form.reportValidity())return;
       const data=report();
@@ -805,6 +805,29 @@ RPG · 角色扮演|RPG|RPG|RPG
     if (!g) {
       $('#content').innerHTML = '<div class="welcome"><h2>添加你的第一款游戏</h2><p>选择游戏主程序所在的文件夹。</p><button type="button" class="primary" id="firstGame">＋ 添加游戏</button></div>';
       $('#firstGame').onclick = () => $('#addGame').click();
+      return;
+    }
+    if (g.engine === 'Unreal') {
+      $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">Unreal Engine (虚幻引擎) · ${esc(g.dir)}</p></div><button class="primary" data-action="launch">▶　启动游戏</button></div>
+      <div class="toolbar">${g.canSearch?'<button data-action="numbers" class="primary">启动并搜索数值（直连 Shipping 进程）</button>':''}<button id="ueOpenSaves">打开存档目录</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="notice">💡 使用提示：修改下方 .sav 存档前请<strong>先彻底关闭游戏</strong>，点击「备份并保存修改」后再重新启动游戏并选择<strong>读档 (Load)</strong> 即可生效。如果想在游戏运行中直接改，请点上方「启动并搜索数值」。</div>
+      <section class="box"><div class="section"><h2>虚幻存档修改 (.sav)</h2><button id="ueRefresh">重新检测存档</button></div>
+      <div class="row" style="margin-bottom:10px"><select id="ueSlot" style="max-width:100%"></select><button id="ueSaveBtn" class="primary" disabled>备份并保存修改</button></div>
+      <div id="ueStatus" class="nds-path" style="margin-bottom:10px">正在检测虚幻引擎存档…</div>
+      <div class="row" style="margin-bottom:12px">
+        <button id="ueQuickMoney" type="button" class="primary">💰 金钱/货币拉满 (999999)</button>
+        <button id="ueQuickAp" type="button">⚡ 行动点/体力拉满</button>
+        <button id="ueQuickCalm" type="button">😌 压力/不安清零</button>
+        <button id="ueQuickUnlock" type="button">🔓 解锁商店/区域开关</button>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <button id="ueModeCore" type="button" class="primary">★ 常用精选</button>
+        <button id="ueModeAll" type="button">全部属性</button>
+        <input class="search" id="ueSearch" style="margin:0;flex:1;min-width:180px" placeholder="搜索属性名（如 钱 / 行动点 / 开发度 / 解锁）">
+        <select id="ueType"><option value="">全部类型</option><option value="int">整数 (Int)</option><option value="float">小数 (Float/Double)</option><option value="bool">布尔开关 (Bool)</option></select>
+      </div>
+      <div id="ueProps" class="statgrid"></div></section>`;
+      setupUnrealPanel(g);
       return;
     }
     if (g.engine === 'RenPy') {
@@ -861,6 +884,188 @@ RPG · 角色扮演|RPG|RPG|RPG
       ${!g.installed?'<div class="notice">尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。</div>':!g.connected?'<div class="notice">等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。</div>':''}
       <nav class="tabs">${[['quick','快捷开关'],['actors','角色 & 金币'],['items','物品 / 装备'],['variables','变量 & 开关'],['recall','回想解锁'],['maps','地图']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</nav><div id="panel">${renderPanel()}</div>`;
   }
+  function setupUnrealPanel(game) {
+    const slotEl = $('#ueSlot'), statusEl = $('#ueStatus'), propsEl = $('#ueProps');
+    const searchEl = $('#ueSearch'), typeEl = $('#ueType'), saveBtn = $('#ueSaveBtn'), refreshBtn = $('#ueRefresh');
+    const modeCoreBtn = $('#ueModeCore'), modeAllBtn = $('#ueModeAll');
+    const CORE_RE = /^(钱|金币|金钱|游戏币|当天行动点|行动点|开发度|压力值|道场段位|道场经验值|公园入口解锁|商店街解锁|游戏天数|女主高潮次数|女主不安值)$|money|gold|coin|cash|hp|mp|stamina|energy|exp|level|unlock|gallery|cg|ammo|ap\b|解锁|金币|金钱|行动点|体力|经验|等级|好感/i;
+    const MONEY_RE = /^(钱|金币|金钱|游戏币)$|money|gold|coin|cash|金币|金钱/i;
+    const AP_RE = /行动点|体力|精力|stamina|energy|\bap\b/i;
+    const UNLOCK_RE = /解锁|unlock/i;
+    let files = [], active = null, pending = {}, coreOnly = true;
+
+    $('#ueOpenSaves').onclick = async () => {
+      try { await api(`/api/games/${game.id}/saves`, 'POST'); } catch (e) { note(e.message, true); }
+    };
+
+    function updateSaveBtn() {
+      const n = Object.keys(pending).length;
+      saveBtn.disabled = !active || n === 0;
+      saveBtn.textContent = n ? `备份并保存修改 (${n} 项)` : '备份并保存修改';
+    }
+
+    function updateModeBtns() {
+      modeCoreBtn.classList.toggle('primary', coreOnly);
+      modeAllBtn.classList.toggle('primary', !coreOnly);
+      propsEl.className = coreOnly ? 'statgrid' : 'list';
+    }
+
+    function labelWithOccurrence(props) {
+      const counts = new Map();
+      for (const p of props) counts.set(p.name, (counts.get(p.name) || 0) + 1);
+      const seen = new Map();
+      return props.map(p => {
+        const total = counts.get(p.name);
+        const ord = (seen.get(p.name) || 0) + 1;
+        seen.set(p.name, ord);
+        return { ...p, displayName: total > 1 ? `${p.name} (槽${ord})` : p.name };
+      });
+    }
+
+    function renderProps() {
+      if (!active) { propsEl.innerHTML = ''; return; }
+      updateModeBtns();
+      const q = searchEl.value.trim().toLowerCase();
+      const tf = typeEl.value;
+      const tagged = labelWithOccurrence(active.properties);
+      const list = tagged.filter(p => {
+        if (coreOnly && !q && !CORE_RE.test(p.name)) return false;
+        if (tf === 'float' && p.type !== 'float' && p.type !== 'double') return false;
+        if (tf && tf !== 'float' && p.type !== tf) return false;
+        if (q && !p.displayName.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!list.length) {
+        propsEl.innerHTML = coreOnly && !q
+          ? '<div class="empty">未自动匹配到常用字段，请点击上方「全部属性」或直接搜索属性名。</div>'
+          : '<div class="empty">没有匹配的存档属性。</div>';
+        return;
+      }
+      propsEl.innerHTML = list.slice(0, 180).map(p => {
+        const curVal = Object.hasOwn(pending, p.id) ? pending[p.id] : p.value;
+        const control = p.type === 'bool'
+          ? `<button type="button" class="${curVal ? 'primary' : ''}" data-ue-bool="${esc(p.id)}">${curVal ? 'ON' : 'OFF'}</button>`
+          : `<input type="number" step="${p.type === 'int' ? '1' : 'any'}" value="${esc(String(curVal))}" data-ue-num="${esc(p.id)}">`;
+        return `<div class="entry"><span class="name"><small>${esc(p.type)}</small>${esc(p.displayName)}</span><div class="actions">${control}</div></div>`;
+      }).join('') + (list.length > 180 ? `<p class="hint">共 ${list.length} 项，当前显示前 180 项，请输入关键词筛选。</p>` : '');
+    }
+
+    function applyQuick(predicate, computeVal, label) {
+      if (!active) return;
+      let count = 0;
+      for (const p of active.properties) {
+        if (!predicate(p)) continue;
+        const nextVal = computeVal(p);
+        if (nextVal !== p.value) { pending[p.id] = nextVal; count++; }
+      }
+      updateSaveBtn();
+      renderProps();
+      note(count ? `已预设「${label}」共 ${count} 项，请点击「备份并保存修改」写入存档。` : `没有找到需要修改的「${label}」字段。`, !count);
+    }
+
+    $('#ueQuickMoney').onclick = () => applyQuick(p => p.type !== 'bool' && MONEY_RE.test(p.name), () => 999999, '金钱/货币拉满');
+    $('#ueQuickAp').onclick = () => applyQuick(p => p.type !== 'bool' && AP_RE.test(p.name) && !/消耗/.test(p.name), () => 99, '行动点/体力拉满');
+    $('#ueQuickCalm').onclick = () => applyQuick(p => p.type !== 'bool' && /压力|不安|stress|fatigue/i.test(p.name), () => 0, '压力/不安清零');
+    $('#ueQuickUnlock').onclick = () => applyQuick(
+      p => (p.type === 'bool' && /是否有锁/.test(p.name)) || (p.type === 'int' && UNLOCK_RE.test(p.name)) || (p.type === 'bool' && UNLOCK_RE.test(p.name)),
+      p => p.type === 'bool' ? !/是否有锁/.test(p.name) : 1,
+      '解锁商店/区域开关'
+    );
+
+    modeCoreBtn.onclick = () => { coreOnly = true; renderProps(); };
+    modeAllBtn.onclick = () => { coreOnly = false; renderProps(); };
+
+    async function loadSlot(saveId) {
+      pending = {};
+      updateSaveBtn();
+      if (!saveId) { active = null; propsEl.innerHTML = ''; return; }
+      statusEl.textContent = '正在解压并解析虚幻存档…';
+      try {
+        active = await api(`/api/games/${game.id}/unreal?id=${encodeURIComponent(saveId)}`);
+        if (!propsEl.isConnected) return;
+        const coreCount = active.properties.filter(p => CORE_RE.test(p.name)).length;
+        statusEl.textContent = `${active.name} · 已识别 ${active.properties.length} 项（已为你精选 ${coreCount} 个常用核心属性；修改前请先退出游戏）`;
+        renderProps();
+      } catch (e) {
+        active = null;
+        if (statusEl.isConnected) statusEl.textContent = e.message;
+        propsEl.innerHTML = '';
+      }
+    }
+
+    async function loadList() {
+      refreshBtn.disabled = true;
+      try {
+        const res = await api(`/api/games/${game.id}/unreal`);
+        if (!slotEl.isConnected) return;
+        files = res.files || [];
+        slotEl.innerHTML = '';
+        if (!files.length) {
+          statusEl.textContent = '未找到 .sav 存档文件，请先进入游戏保存一次进度后再点「重新检测存档」。';
+          propsEl.innerHTML = '';
+          active = null;
+          updateSaveBtn();
+          return;
+        }
+        files.forEach(f => slotEl.add(new Option(`${f.name}（${f.readable ? f.propCount + ' 项 · ' + f.format : '未识别'}）`, f.id)));
+        await loadSlot(files[0].id);
+      } catch (e) {
+        if (statusEl.isConnected) statusEl.textContent = e.message;
+      } finally {
+        if (refreshBtn.isConnected) refreshBtn.disabled = false;
+      }
+    }
+
+    slotEl.onchange = () => loadSlot(slotEl.value);
+    refreshBtn.onclick = loadList;
+    searchEl.oninput = renderProps;
+    typeEl.onchange = renderProps;
+
+    propsEl.onclick = e => {
+      const btn = e.target.closest('[data-ue-bool]');
+      if (!btn || !active) return;
+      const id = btn.dataset.ueBool;
+      const orig = active.properties.find(p => p.id === id);
+      if (!orig) return;
+      const cur = Object.hasOwn(pending, id) ? pending[id] : orig.value;
+      const next = !cur;
+      if (next === orig.value) delete pending[id]; else pending[id] = next;
+      updateSaveBtn();
+      renderProps();
+    };
+    propsEl.oninput = e => {
+      const inp = e.target.closest('[data-ue-num]');
+      if (!inp || !active) return;
+      const id = inp.dataset.ueNum;
+      const orig = active.properties.find(p => p.id === id);
+      if (!orig) return;
+      const v = inp.valueAsNumber;
+      if (!Number.isFinite(v)) return;
+      if (v === orig.value) delete pending[id]; else pending[id] = v;
+      updateSaveBtn();
+    };
+
+    saveBtn.onclick = async () => {
+      if (!active || !Object.keys(pending).length) return;
+      if (!confirm(`请确认游戏已退出。备份并保存 ${Object.keys(pending).length} 项修改到 ${active.name}？`)) return;
+      saveBtn.disabled = true;
+      try {
+        const res = await api(`/api/games/${game.id}/unreal`, 'POST', {
+          id: active.id,
+          revision: active.revision,
+          changes: pending
+        });
+        note(`虚幻存档已保存（修改 ${res.changedCount} 项），原档已备份！`);
+        await loadSlot(active.id);
+      } catch (e) {
+        note(e.message, true);
+        updateSaveBtn();
+      }
+    };
+
+    loadList();
+  }
+
   function setupRenpyPanel(game) {
     const grid = $('#renpyGrid');
     const items = [
@@ -1522,7 +1727,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     if(t.type==='number'){clearTimeout(t._agyTimer);t._agyTimer=setTimeout(()=>sendNumber(t),280);}
   };
   loadGames().catch(e=>note(e.message,true));
-  setInterval(() => { if($('#library').hidden && selected && !selectedGame()?.launchOnly && selectedGame()?.engine!=='NDS' && selectedGame()?.engine!=='RenPy')loadState(); }, 1100);
+  setInterval(() => { if($('#library').hidden && selected && !selectedGame()?.launchOnly && !['NDS','RenPy','Unreal'].includes(selectedGame()?.engine))loadState(); }, 1100);
   setInterval(() => { api('/api/games').then(r=>{games=r.games;renderGames();}).catch(()=>{}); }, 4000);
 })();
 </script>

@@ -10,6 +10,7 @@ const saves = require('./saves');
 const nds = require('./nds');
 const playerprefs = require('./playerprefs');
 const renpy = require('./renpy');
+const unreal = require('./unreal');
 const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '其他']);
 function inferGenre(game) {
   if (game.genre && GENRES.has(game.genre)) return game.genre;
@@ -120,7 +121,7 @@ function displayGameName(title, root) {
 function gameFiles(dir, detectNested = false) {
   const root = path.resolve(dir);
   const roots = detectNested && path.basename(root).toLowerCase() === 'www' ? [path.dirname(root),root] : [root];
-  const detect = p => findGameRoot(p) || (detectNested && (renpy.detect(p) || saves.unity(p)));
+  const detect = p => findGameRoot(p) || (detectNested && (renpy.detect(p) || unreal.detect(p) || saves.unity(p)));
   const direct = roots.map(detect).find(Boolean);
   if (direct) return direct;
   if (detectNested && fs.existsSync(root) && fs.statSync(root).isDirectory()) {
@@ -142,7 +143,7 @@ function findGameRoot(root) {
   }
 }
 function installed(game) {
-  if (game.launchOnly || game.engine === 'NDS') return false;
+  if (game.launchOnly || game.engine === 'NDS' || game.engine === 'Unreal') return false;
   if (game.engine === 'RenPy') return renpy.isInstalled(game.dir);
   try { return fs.readFileSync(path.join(gameFiles(game.dir).js, 'plugins.js'), 'utf8').includes('AGY_TrainerBridge'); }
   catch { return false; }
@@ -252,12 +253,13 @@ async function launch(game, numbers=false) {
     child.unref();
     return;
   }
-  const root = (game.launchOnly || game.engine === 'RenPy') ? game.dir : gameFiles(game.dir).root;
-  const exe = path.join(root, (game.engine==='Unity' && saves.unity(root)?.exe) || (game.engine==='RenPy' && renpy.detect(root)?.exe) || gameExecutable(root));
+  const root = (game.launchOnly || game.engine === 'RenPy' || game.engine === 'Unreal') ? game.dir : gameFiles(game.dir).root;
+  const ueInfo = game.engine === 'Unreal' ? unreal.detect(root) : null;
+  const exe = ueInfo ? ueInfo.shippingExe : path.join(root, (game.engine==='Unity' && saves.unity(root)?.exe) || (game.engine==='RenPy' && renpy.detect(root)?.exe) || gameExecutable(root));
   const helper = path.join(ROOT, 'AGYNumbers.exe');
   if (numbers && (!fs.existsSync(helper) || !fs.existsSync(exe)))
     throw Error('请使用桌面版并确认游戏主程序 (.exe) 存在。');
-  const child = spawn(numbers ? helper : exe, numbers ? [exe] : [], { cwd: numbers ? ROOT : root, detached: true, stdio: 'ignore' });
+  const child = spawn(numbers ? helper : exe, numbers ? [exe] : [], { cwd: numbers ? ROOT : path.dirname(exe), detached: true, stdio: 'ignore' });
   await new Promise((resolve, reject) => {
     child.once('spawn', resolve);
     child.once('error', reject);
@@ -470,6 +472,11 @@ async function handler(req, res) {
           found.push({ root: rp.root, name: rp.name, engine: 'RenPy' });
           continue;
         }
+        const ue = unreal.detect(root);
+        if (ue) {
+          found.push({ root: ue.root, name: ue.name, engine: 'Unreal' });
+          continue;
+        }
         if (saves.unity(root)) {
           found.push({root,name:path.basename(root),engine:'Unity'});
           continue;
@@ -610,6 +617,17 @@ async function handler(req, res) {
         }
         return send(res, 405, { error: '方法不允许。' });
       }
+      if (game.engine === 'Unreal' && action === 'unreal') {
+        if (req.method === 'GET') {
+          const saveId = url.searchParams.get('id');
+          if (saveId) return send(res, 200, unreal.inspectSave(game.dir, saveId));
+          return send(res, 200, unreal.listSaves(game.dir));
+        }
+        if (req.method === 'POST') return send(res, 200, unreal.updateSave(game.dir, await bodyJson(req)));
+        return send(res, 405, { error: '方法不允许。' });
+      }
+      if (game.engine === 'Unreal' && !['state','launch','numbers','saves','remove'].includes(action))
+        throw new Error('虚幻引擎游戏请使用虚幻存档或通用内存修改面板。');
       if (game.engine === 'RenPy' && action === 'renpy') {
         if (req.method === 'GET') {
           return send(res, 200, { game: publicGame(game), installed: renpy.isInstalled(game.dir), options: readRenpyOptions(game.id) });
@@ -743,7 +761,8 @@ async function handler(req, res) {
         return send(res, 200, { queued: changes.length });
       }
       if (action === 'saves') {
-        const dir = game.engine === 'NDS' ? game.dir : game.engine === 'RenPy' ? renpy.findSavesDir(game.dir) : path.join(path.dirname(gameFiles(game.dir).js),'save');
+        const ueDirs = game.engine === 'Unreal' ? unreal.findSaveDirs(game.dir) : [];
+        const dir = game.engine === 'NDS' ? game.dir : game.engine === 'RenPy' ? renpy.findSavesDir(game.dir) : game.engine === 'Unreal' ? (ueDirs[0] || game.dir) : path.join(path.dirname(gameFiles(game.dir).js),'save');
         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw Error('未找到默认 save 文件夹，请先在游戏中存档或检查自定义存档路径。');
         execFile(path.join(process.env.SystemRoot,'explorer.exe'),[dir]);
         return send(res,200,{ok:true});
