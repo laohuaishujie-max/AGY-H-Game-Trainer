@@ -814,16 +814,12 @@ RPG · 角色扮演|RPG|RPG|RPG
       <section class="box"><div class="section"><h2>虚幻存档修改 (.sav)</h2><button id="ueRefresh">重新检测存档</button></div>
       <div class="row" style="margin-bottom:10px"><select id="ueSlot" style="max-width:100%"></select><button id="ueSaveBtn" class="primary" disabled>备份并保存修改</button></div>
       <div id="ueStatus" class="nds-path" style="margin-bottom:10px">正在检测虚幻引擎存档…</div>
+      <div id="ueQuickRow" class="row" style="margin-bottom:12px"></div>
       <div class="row" style="margin-bottom:12px">
-        <button id="ueQuickMoney" type="button" class="primary">💰 金钱/货币拉满 (999999)</button>
-        <button id="ueQuickAp" type="button">⚡ 行动点/体力拉满</button>
-        <button id="ueQuickCalm" type="button">😌 压力/不安清零</button>
-        <button id="ueQuickUnlock" type="button">🔓 解锁商店/区域开关</button>
-      </div>
-      <div class="row" style="margin-bottom:12px">
-        <button id="ueModeCore" type="button" class="primary">★ 常用精选</button>
+        <button id="ueModeCore" type="button" class="primary">★ 智能精选</button>
         <button id="ueModeAll" type="button">全部属性</button>
-        <input class="search" id="ueSearch" style="margin:0;flex:1;min-width:180px" placeholder="搜索属性名（如 钱 / 行动点 / 开发度 / 解锁）">
+        <input class="search" id="ueSearch" style="margin:0;flex:1;min-width:180px" placeholder="搜索本游戏任意属性名（支持中/英/日）">
+        <select id="ueCat"><option value="">全部分类</option></select>
         <select id="ueType"><option value="">全部类型</option><option value="int">整数 (Int)</option><option value="float">小数 (Float/Double)</option><option value="bool">布尔开关 (Bool)</option></select>
       </div>
       <div id="ueProps" class="statgrid"></div></section>`;
@@ -886,12 +882,9 @@ RPG · 角色扮演|RPG|RPG|RPG
   }
   function setupUnrealPanel(game) {
     const slotEl = $('#ueSlot'), statusEl = $('#ueStatus'), propsEl = $('#ueProps');
-    const searchEl = $('#ueSearch'), typeEl = $('#ueType'), saveBtn = $('#ueSaveBtn'), refreshBtn = $('#ueRefresh');
+    const searchEl = $('#ueSearch'), typeEl = $('#ueType'), catEl = $('#ueCat');
+    const saveBtn = $('#ueSaveBtn'), refreshBtn = $('#ueRefresh'), quickRow = $('#ueQuickRow');
     const modeCoreBtn = $('#ueModeCore'), modeAllBtn = $('#ueModeAll');
-    const CORE_RE = /^(钱|金币|金钱|游戏币|当天行动点|行动点|开发度|压力值|道场段位|道场经验值|公园入口解锁|商店街解锁|游戏天数|女主高潮次数|女主不安值)$|money|gold|coin|cash|hp|mp|stamina|energy|exp|level|unlock|gallery|cg|ammo|ap\b|解锁|金币|金钱|行动点|体力|经验|等级|好感/i;
-    const MONEY_RE = /^(钱|金币|金钱|游戏币)$|money|gold|coin|cash|金币|金钱/i;
-    const AP_RE = /行动点|体力|精力|stamina|energy|\bap\b/i;
-    const UNLOCK_RE = /解锁|unlock/i;
     let files = [], active = null, pending = {}, coreOnly = true;
 
     $('#ueOpenSaves').onclick = async () => {
@@ -910,16 +903,22 @@ RPG · 角色扮演|RPG|RPG|RPG
       propsEl.className = coreOnly ? 'statgrid' : 'list';
     }
 
-    function labelWithOccurrence(props) {
-      const counts = new Map();
-      for (const p of props) counts.set(p.name, (counts.get(p.name) || 0) + 1);
-      const seen = new Map();
-      return props.map(p => {
-        const total = counts.get(p.name);
-        const ord = (seen.get(p.name) || 0) + 1;
-        seen.set(p.name, ord);
-        return { ...p, displayName: total > 1 ? `${p.name} (槽${ord})` : p.name };
-      });
+    function renderQuickActions() {
+      const actions = active?.quickActions || [];
+      quickRow.innerHTML = actions.map((a, idx) =>
+        `<button type="button" class="${a.primary ? 'primary' : ''}" data-ue-quick="${idx}">${esc(a.label)}</button>`
+      ).join('');
+      quickRow.hidden = !actions.length;
+    }
+
+    function populateCategories() {
+      const prev = catEl.value;
+      const cats = new Map();
+      for (const p of (active?.properties || [])) {
+        if (!cats.has(p.category)) cats.set(p.category, p.categoryLabel);
+      }
+      catEl.innerHTML = '<option value="">全部分类</option>' + [...cats.entries()].map(([k, lbl]) => `<option value="${esc(k)}">${esc(lbl)}</option>`).join('');
+      if (cats.has(prev)) catEl.value = prev;
     }
 
     function renderProps() {
@@ -927,17 +926,21 @@ RPG · 角色扮演|RPG|RPG|RPG
       updateModeBtns();
       const q = searchEl.value.trim().toLowerCase();
       const tf = typeEl.value;
-      const tagged = labelWithOccurrence(active.properties);
-      const list = tagged.filter(p => {
-        if (coreOnly && !q && !CORE_RE.test(p.name)) return false;
+      const cf = catEl.value;
+      let list = active.properties.filter(p => {
+        if (coreOnly && !q && !cf && !p.isCore) return false;
+        if (cf && p.category !== cf) return false;
         if (tf === 'float' && p.type !== 'float' && p.type !== 'double') return false;
         if (tf && tf !== 'float' && p.type !== tf) return false;
-        if (q && !p.displayName.toLowerCase().includes(q)) return false;
+        if (q && !(p.displayName || p.name).toLowerCase().includes(q)) return false;
         return true;
       });
+      if (coreOnly && !q) {
+        list = [...list].sort((a, b) => (b.score || 0) - (a.score || 0) || a.index - b.index);
+      }
       if (!list.length) {
-        propsEl.innerHTML = coreOnly && !q
-          ? '<div class="empty">未自动匹配到常用字段，请点击上方「全部属性」或直接搜索属性名。</div>'
+        propsEl.innerHTML = coreOnly && !q && !cf
+          ? '<div class="empty">未自动匹配到核心字段，请点击上方「全部属性」或直接搜索属性名。</div>'
           : '<div class="empty">没有匹配的存档属性。</div>';
         return;
       }
@@ -946,31 +949,29 @@ RPG · 角色扮演|RPG|RPG|RPG
         const control = p.type === 'bool'
           ? `<button type="button" class="${curVal ? 'primary' : ''}" data-ue-bool="${esc(p.id)}">${curVal ? 'ON' : 'OFF'}</button>`
           : `<input type="number" step="${p.type === 'int' ? '1' : 'any'}" value="${esc(String(curVal))}" data-ue-num="${esc(p.id)}">`;
-        return `<div class="entry"><span class="name"><small>${esc(p.type)}</small>${esc(p.displayName)}</span><div class="actions">${control}</div></div>`;
+        return `<div class="entry"><span class="name"><small>${esc(p.categoryLabel || p.type)}</small>${esc(p.displayName || p.name)}</span><div class="actions">${control}</div></div>`;
       }).join('') + (list.length > 180 ? `<p class="hint">共 ${list.length} 项，当前显示前 180 项，请输入关键词筛选。</p>` : '');
     }
 
-    function applyQuick(predicate, computeVal, label) {
-      if (!active) return;
+    quickRow.onclick = e => {
+      const btn = e.target.closest('[data-ue-quick]');
+      if (!btn || !active) return;
+      const act = active.quickActions[Number(btn.dataset.ueQuick)];
+      if (!act) return;
+      const byId = new Map(active.properties.map(p => [p.id, p]));
       let count = 0;
-      for (const p of active.properties) {
-        if (!predicate(p)) continue;
-        const nextVal = computeVal(p);
+      for (const id of act.ids) {
+        const p = byId.get(id);
+        if (!p) continue;
+        const nextVal = act.mode === 'unlock'
+          ? (p.type === 'bool' ? !/是否有锁|locked/i.test(p.name) : 1)
+          : act.targetValue;
         if (nextVal !== p.value) { pending[p.id] = nextVal; count++; }
       }
       updateSaveBtn();
       renderProps();
-      note(count ? `已预设「${label}」共 ${count} 项，请点击「备份并保存修改」写入存档。` : `没有找到需要修改的「${label}」字段。`, !count);
-    }
-
-    $('#ueQuickMoney').onclick = () => applyQuick(p => p.type !== 'bool' && MONEY_RE.test(p.name), () => 999999, '金钱/货币拉满');
-    $('#ueQuickAp').onclick = () => applyQuick(p => p.type !== 'bool' && AP_RE.test(p.name) && !/消耗/.test(p.name), () => 99, '行动点/体力拉满');
-    $('#ueQuickCalm').onclick = () => applyQuick(p => p.type !== 'bool' && /压力|不安|stress|fatigue/i.test(p.name), () => 0, '压力/不安清零');
-    $('#ueQuickUnlock').onclick = () => applyQuick(
-      p => (p.type === 'bool' && /是否有锁/.test(p.name)) || (p.type === 'int' && UNLOCK_RE.test(p.name)) || (p.type === 'bool' && UNLOCK_RE.test(p.name)),
-      p => p.type === 'bool' ? !/是否有锁/.test(p.name) : 1,
-      '解锁商店/区域开关'
-    );
+      note(count ? `已预设「${act.label}」共 ${count} 项，请点击「备份并保存修改」写入存档。` : `这些字段已经是目标值，无需修改。`, !count);
+    };
 
     modeCoreBtn.onclick = () => { coreOnly = true; renderProps(); };
     modeAllBtn.onclick = () => { coreOnly = false; renderProps(); };
@@ -978,18 +979,21 @@ RPG · 角色扮演|RPG|RPG|RPG
     async function loadSlot(saveId) {
       pending = {};
       updateSaveBtn();
-      if (!saveId) { active = null; propsEl.innerHTML = ''; return; }
-      statusEl.textContent = '正在解压并解析虚幻存档…';
+      if (!saveId) { active = null; propsEl.innerHTML = ''; quickRow.innerHTML = ''; return; }
+      statusEl.textContent = '正在扫描并智能匹配本游戏的核心属性…';
       try {
         active = await api(`/api/games/${game.id}/unreal?id=${encodeURIComponent(saveId)}`);
         if (!propsEl.isConnected) return;
-        const coreCount = active.properties.filter(p => CORE_RE.test(p.name)).length;
-        statusEl.textContent = `${active.name} · 已识别 ${active.properties.length} 项（已为你精选 ${coreCount} 个常用核心属性；修改前请先退出游戏）`;
+        const coreCount = active.properties.filter(p => p.isCore).length;
+        statusEl.textContent = `${active.name} · 共扫描 ${active.properties.length} 项，已自动为本游戏匹配 ${coreCount} 个核心属性与 ${(active.quickActions||[]).length} 个快捷操作`;
+        renderQuickActions();
+        populateCategories();
         renderProps();
       } catch (e) {
         active = null;
         if (statusEl.isConnected) statusEl.textContent = e.message;
         propsEl.innerHTML = '';
+        quickRow.innerHTML = '';
       }
     }
 
@@ -1003,6 +1007,7 @@ RPG · 角色扮演|RPG|RPG|RPG
         if (!files.length) {
           statusEl.textContent = '未找到 .sav 存档文件，请先进入游戏保存一次进度后再点「重新检测存档」。';
           propsEl.innerHTML = '';
+          quickRow.innerHTML = '';
           active = null;
           updateSaveBtn();
           return;
@@ -1020,6 +1025,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     refreshBtn.onclick = loadList;
     searchEl.oninput = renderProps;
     typeEl.onchange = renderProps;
+    catEl.onchange = renderProps;
 
     propsEl.onclick = e => {
       const btn = e.target.closest('[data-ue-bool]');

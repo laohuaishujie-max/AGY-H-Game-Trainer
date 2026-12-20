@@ -37,12 +37,18 @@ function detect(root) {
     const projDir = path.join(full, entry.name);
     const shippingExe = findShippingExe(projDir);
     if (shippingExe) {
+      const baseName = path.basename(full);
+      const displayName = /^(windows|windowsnoeditor|win64|win32)$/i.test(baseName)
+        ? (path.basename(path.dirname(full)) || baseName)
+        : baseName;
+      const exeStem = path.basename(shippingExe).replace(/-(Win64|Win32)-Shipping\.exe$/i, '').replace(/\.exe$/i, '');
       return {
         root: full,
         projectName: entry.name,
+        exeStem,
         exe: path.relative(full, shippingExe),
         shippingExe,
-        name: path.basename(full),
+        name: displayName,
         engine: 'Unreal'
       };
     }
@@ -53,15 +59,21 @@ function detect(root) {
 function findSaveDirs(gameDir) {
   const info = detect(gameDir);
   if (!info) return [];
+  const names = [...new Set([info.projectName, info.exeStem].filter(Boolean))];
   const dirs = [];
-  const candidates = [
-    path.join(info.root, info.projectName, 'Saved', 'SaveGames')
-  ];
-  if (process.env.LOCALAPPDATA) {
-    candidates.push(path.join(process.env.LOCALAPPDATA, info.projectName, 'Saved', 'SaveGames'));
-  }
-  for (const dir of candidates) {
-    if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) dirs.push(dir);
+  const seen = new Set();
+  for (const n of names) {
+    const candidates = [path.join(info.root, n, 'Saved', 'SaveGames')];
+    if (process.env.LOCALAPPDATA) {
+      candidates.push(path.join(process.env.LOCALAPPDATA, n, 'Saved', 'SaveGames'));
+    }
+    for (const dir of candidates) {
+      const key = dir.toLowerCase();
+      if (!seen.has(key) && fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
+        seen.add(key);
+        dirs.push(dir);
+      }
+    }
   }
   return dirs;
 }
@@ -244,6 +256,122 @@ function parseProperties(raw) {
   return found.map((item, i) => ({ id: `${item.type}:${item.offset}`, index: i + 1, ...item }));
 }
 
+const CATEGORY_RULES = [
+  { key: 'money', label: '💰 货币/资源', re: /^(钱|金币|金钱|游戏币|银币|铜币|元宝|钻石|灵魂|魂|资源|资金|所持金|お金|g)$/i, partial: /money|gold|coin|cash|credit|gem|soul|gil|zeny|yen|currency|fund|金币|金钱|游戏币|所持金|ゴールド|コイン|資金/i },
+  { key: 'vital', label: '⚡ 生命/体力', re: /^(hp|mp|sp|ap|lp|stamina|energy|health|mana|ammo|盾|血|蓝|体力|行动点|精力)$/i, partial: /hp\b|mp\b|sp\b|ap\b|stamina|energy|health|mana|ammo|shield|行动点|体力|精力|生命|魔力|スタミナ|気力|行動/i },
+  { key: 'debuff', label: '😌 负面/压力', re: /^(压力|压力值|疲劳|不安|女主不安值|stress|fatigue|sanity|corruption)$/i, partial: /压力|不安|疲劳|倦怠|stress|fatigue|stress|ストレス/i },
+  { key: 'growth', label: '⭐ 成长/属性', re: /^(lv|lvl|level|exp|xp|atk|def|str|agi|int|luk|dex|等级|经验|经验值|攻击|防御|段位)$/i, partial: /level|lvl|exp\b|xp\b|atk|def|skill|rank|point|pt\b|等级|经验|段位|技能|属性|レベル|経験|スキル/i },
+  { key: 'story', label: '💕 剧情/好感', re: /^(开发度|好感|好感度|游戏天数|天数|章节|进度)$/i, partial: /affection|favor|love|trust|lust|lewd|corrupt|day|week|chapter|stage|progress|route|好感|亲密|开发度|天数|绝顶|高潮|親愛|開発/i },
+  { key: 'unlock', label: '🔓 解锁/开关', re: /^(是否有锁|解锁|画廊|回想|通关)$/i, partial: /unlock|gallery|cg\b|album|replay|clear|ending|解锁|画廊|回想|鉴赏|通关|毕业|是否有锁|解放|開放|ギャラリー/i }
+];
+
+function classifyProperties(properties) {
+  const counts = new Map();
+  for (const p of properties) counts.set(p.name, (counts.get(p.name) || 0) + 1);
+
+  // Detect modal low-frequency slot count vs high-frequency item/table noise (e.g. 41 shop items).
+  const uniqueFreqs = [...counts.values()].sort((a, b) => a - b);
+  const lowFreqs = uniqueFreqs.filter(n => n <= 12);
+  const maxCoreFreq = lowFreqs.length ? Math.max(8, lowFreqs[Math.floor(lowFreqs.length * 0.85)] || 8) : 8;
+  const smallSave = properties.length <= 36;
+
+  const seen = new Map();
+  const enriched = properties.map(p => {
+    const freq = counts.get(p.name);
+    const ord = (seen.get(p.name) || 0) + 1;
+    seen.set(p.name, ord);
+    const isBulkItem = !smallSave && freq > maxCoreFreq;
+
+    let category = '';
+    let categoryLabel = '📌 核心';
+    let score = 0;
+    for (const rule of CATEGORY_RULES) {
+      if (rule.re.test(p.name)) {
+        category = rule.key;
+        categoryLabel = rule.label;
+        score += 100;
+        break;
+      }
+      if (rule.partial.test(p.name)) {
+        category = rule.key;
+        categoryLabel = rule.label;
+        score += 70;
+        break;
+      }
+    }
+    if (p.type !== 'bool' && typeof p.value === 'number' && p.value !== 0) score += 20;
+    if (p.type === 'bool' && p.value === true) score += 8;
+    if (isBulkItem) score -= 90;
+    if (/消耗|最近一次|连续未|次数$/.test(p.name) && !category) score -= 15;
+
+    const isCore = smallSave || (!isBulkItem && (score >= 55 || (category !== '' && score >= 20)));
+    return {
+      ...p,
+      displayName: freq > 1 ? `${p.name} (槽${ord})` : p.name,
+      category: category || (isBulkItem ? 'bulk' : 'core'),
+      categoryLabel: isBulkItem ? '📦 列表项' : categoryLabel,
+      isCore,
+      score
+    };
+  });
+
+  // Fallback: if nothing matched semantic rules on an unusual game, promote top non-bulk numeric/bool fields.
+  if (!enriched.some(p => p.isCore)) {
+    const candidates = enriched.filter(p => p.category !== 'bulk').sort((a, b) => b.score - a.score);
+    for (const c of candidates.slice(0, 40)) c.isCore = true;
+  }
+
+  // Build game-specific dynamic quick actions from actually matched fields.
+  const quickActions = [];
+  const sampleNames = list => [...new Set(list.map(x => x.name))].slice(0, 3).join('/');
+
+  const moneyList = enriched.filter(p => p.category === 'money' && p.type !== 'bool' && !/价格|消耗|cost|price/i.test(p.name));
+  if (moneyList.length) {
+    quickActions.push({
+      id: 'money',
+      label: `💰 货币拉满 (${sampleNames(moneyList)})`,
+      primary: true,
+      targetValue: 999999,
+      ids: moneyList.map(p => p.id)
+    });
+  }
+
+  const vitalList = enriched.filter(p => p.category === 'vital' && p.type !== 'bool' && !/消耗|cost|max/i.test(p.name));
+  if (vitalList.length) {
+    quickActions.push({
+      id: 'vital',
+      label: `⚡ 体力/行动拉满 (${sampleNames(vitalList)})`,
+      primary: false,
+      targetValue: 99,
+      ids: vitalList.map(p => p.id)
+    });
+  }
+
+  const debuffList = enriched.filter(p => p.category === 'debuff' && p.type !== 'bool');
+  if (debuffList.length) {
+    quickActions.push({
+      id: 'debuff',
+      label: `😌 负面清零 (${sampleNames(debuffList)})`,
+      primary: false,
+      targetValue: 0,
+      ids: debuffList.map(p => p.id)
+    });
+  }
+
+  const unlockList = enriched.filter(p => p.category === 'unlock' && (p.type === 'bool' || p.type === 'int'));
+  if (unlockList.length) {
+    quickActions.push({
+      id: 'unlock',
+      label: `🔓 解锁/开关 (${sampleNames(unlockList)})`,
+      primary: false,
+      mode: 'unlock',
+      ids: unlockList.map(p => p.id)
+    });
+  }
+
+  return { properties: enriched, quickActions };
+}
+
 function listSaves(gameDir) {
   const dirs = findSaveDirs(gameDir);
   const files = [];
@@ -298,14 +426,16 @@ function inspectSave(gameDir, saveId) {
   const { full, name, folder } = resolveSaveById(gameDir, saveId);
   const bytes = fs.readFileSync(full);
   const decoded = decodeSav(bytes);
-  const properties = parseProperties(decoded.raw);
+  const rawProps = parseProperties(decoded.raw);
+  const { properties, quickActions } = classifyProperties(rawProps);
   return {
     id: saveId,
     name,
     folder,
     format: decoded.format,
     revision: hash(bytes),
-    properties
+    properties,
+    quickActions
   };
 }
 
@@ -390,6 +520,7 @@ module.exports = {
   decodeSav,
   encodeSav,
   parseProperties,
+  classifyProperties,
   listSaves,
   inspectSave,
   updateSave
