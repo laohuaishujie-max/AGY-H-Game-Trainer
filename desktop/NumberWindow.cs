@@ -15,7 +15,8 @@ enum ValueKind {
     Int32 = 0,
     Float = 1,
     Double = 2,
-    Int16 = 3
+    Int16 = 3,
+    Auto = 4
 }
 
 enum CompareOp {
@@ -29,6 +30,7 @@ enum CompareOp {
 
 struct HitItem {
     public long Address;
+    public ValueKind Kind;
     public double LastValue;
 }
 
@@ -147,6 +149,11 @@ sealed class GameNumbers {
             && bytes.ToUInt64() == (ulong)length;
     }
 
+    public bool TryReadBytes(long address, byte[] buf) {
+        if (game.HasExited || buf == null || buf.Length == 0) return false;
+        return Read(address, buf, buf.Length);
+    }
+
     public bool TryReadValue(long address, ValueKind k, out double value) {
         value = 0;
         if (game.HasExited) return false;
@@ -205,40 +212,61 @@ sealed class GameNumbers {
 
         var next = new List<HitItem>();
         if (refine && hasSnapshot) {
+            bool isAuto = kind == ValueKind.Auto;
             foreach (var chunk in snapshot) {
                 cancel.ThrowIfCancellationRequested();
                 var curBuf = new byte[chunk.Data.Length];
                 if (!Read(chunk.Start, curBuf, curBuf.Length)) continue;
-                for (int j = 0; j + width <= curBuf.Length; j += width) {
-                    double prevVal = Decode(chunk.Data, j, kind);
-                    double curVal = Decode(curBuf, j, kind);
-                    bool ok = op == CompareOp.Exact
-                        ? MatchesExact(curVal, value, kind, fuzzyFloat)
-                        : MatchesCompare(curVal, prevVal, op, kind);
-                    if (!ok) continue;
-                    if (next.Count >= MaxHits) throw new Exception("匹配过多（超过 30 万项）。请再改变一次数值，或改用精确数值搜索。");
-                    next.Add(new HitItem { Address = chunk.Start + j, LastValue = curVal });
+                if (isAuto) {
+                    for (int j = 0; j + 4 <= curBuf.Length; j += 4) {
+                        double pI = Decode(chunk.Data, j, ValueKind.Int32);
+                        double cI = Decode(curBuf, j, ValueKind.Int32);
+                        if (op == CompareOp.Exact ? MatchesExact(cI, value, ValueKind.Int32, false) : MatchesCompare(cI, pI, op, ValueKind.Int32)) {
+                            if (next.Count >= MaxHits) throw new Exception("匹配过多（超过 30 万项）。请再改变一次数值，或改用精确数值搜索。");
+                            next.Add(new HitItem { Address = chunk.Start + j, Kind = ValueKind.Int32, LastValue = cI });
+                        }
+                        double pF = Decode(chunk.Data, j, ValueKind.Float);
+                        double cF = Decode(curBuf, j, ValueKind.Float);
+                        if (Math.Abs(cF) < 1e9 && Math.Abs(pF) < 1e9 && (op == CompareOp.Exact ? MatchesExact(cF, value, ValueKind.Float, fuzzyFloat) : MatchesCompare(cF, pF, op, ValueKind.Float))) {
+                            if (next.Count >= MaxHits) throw new Exception("匹配过多（超过 30 万项）。请再改变一次数值，或改用精确数值搜索。");
+                            next.Add(new HitItem { Address = chunk.Start + j, Kind = ValueKind.Float, LastValue = cF });
+                        }
+                    }
+                } else {
+                    for (int j = 0; j + width <= curBuf.Length; j += width) {
+                        double prevVal = Decode(chunk.Data, j, kind);
+                        double curVal = Decode(curBuf, j, kind);
+                        bool ok = op == CompareOp.Exact
+                            ? MatchesExact(curVal, value, kind, fuzzyFloat)
+                            : MatchesCompare(curVal, prevVal, op, kind);
+                        if (!ok) continue;
+                        if (next.Count >= MaxHits) throw new Exception("匹配过多（超过 30 万项）。请再改变一次数值，或改用精确数值搜索。");
+                        next.Add(new HitItem { Address = chunk.Start + j, Kind = kind, LastValue = curVal });
+                    }
                 }
             }
             snapshot.Clear();
             hasSnapshot = false;
         } else if (refine) {
             if (hits.Count == 0) throw new Exception("请先执行首次搜索。");
-            var buf = new byte[width];
+            var buf = new byte[8];
             foreach (var h in hits) {
                 cancel.ThrowIfCancellationRequested();
-                if (!Read(h.Address, buf, width)) continue;
-                double curVal = Decode(buf, 0, kind);
+                int hw = WidthOf(h.Kind);
+                if (!Read(h.Address, buf, hw)) continue;
+                double curVal = Decode(buf, 0, h.Kind);
                 bool ok = op == CompareOp.Exact
-                    ? MatchesExact(curVal, value, kind, fuzzyFloat)
-                    : MatchesCompare(curVal, h.LastValue, op, kind);
-                if (ok) next.Add(new HitItem { Address = h.Address, LastValue = curVal });
+                    ? MatchesExact(curVal, value, h.Kind, fuzzyFloat)
+                    : MatchesCompare(curVal, h.LastValue, op, h.Kind);
+                if (ok) next.Add(new HitItem { Address = h.Address, Kind = h.Kind, LastValue = curVal });
             }
         } else {
             if (op != CompareOp.Exact) throw new Exception("首次扫描请选择「精确数值」或「未知初始值」。");
             var buf = new byte[1024 * 1024];
             long end = 0, scanned = 0;
-            int targetInt = kind == ValueKind.Int32 ? (int)Math.Round(value) : 0;
+            bool isAuto = kind == ValueKind.Auto;
+            bool isIntValue = Math.Abs(value - Math.Round(value)) < 1e-6 && value >= int.MinValue && value <= int.MaxValue;
+            int targetInt = isIntValue ? (int)Math.Round(value) : 0;
             byte firstByte = (byte)targetInt;
             Region r;
             while (VirtualQueryEx(game.Handle, new IntPtr(end), out r, regionSize) != UIntPtr.Zero) {
@@ -252,12 +280,36 @@ sealed class GameNumbers {
                     int len = (int)Math.Min(buf.Length, end - pos);
                     if (!Read(pos, buf, len)) continue;
                     scanned += len;
-                    for (int j = 0; j + width <= len; j += width) {
-                        if (kind == ValueKind.Int32 && buf[j] != firstByte) continue;
-                        double actual = Decode(buf, j, kind);
-                        if (!MatchesExact(actual, value, kind, fuzzyFloat)) continue;
-                        if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
-                        next.Add(new HitItem { Address = pos + j, LastValue = actual });
+                    if (isAuto) {
+                        for (int j = 0; j + 4 <= len; j += 4) {
+                            if (isIntValue && buf[j] == firstByte) {
+                                int iv = BitConverter.ToInt32(buf, j);
+                                if (iv == targetInt) {
+                                    if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
+                                    next.Add(new HitItem { Address = pos + j, Kind = ValueKind.Int32, LastValue = iv });
+                                }
+                            }
+                            float fv = BitConverter.ToSingle(buf, j);
+                            if (MatchesExact(fv, value, ValueKind.Float, fuzzyFloat)) {
+                                if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
+                                next.Add(new HitItem { Address = pos + j, Kind = ValueKind.Float, LastValue = fv });
+                            }
+                            if ((j & 7) == 0 && j + 8 <= len) {
+                                double dv = BitConverter.ToDouble(buf, j);
+                                if (MatchesExact(dv, value, ValueKind.Double, fuzzyFloat)) {
+                                    if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
+                                    next.Add(new HitItem { Address = pos + j, Kind = ValueKind.Double, LastValue = dv });
+                                }
+                            }
+                        }
+                    } else {
+                        for (int j = 0; j + width <= len; j += width) {
+                            if (kind == ValueKind.Int32 && buf[j] != firstByte) continue;
+                            double actual = Decode(buf, j, kind);
+                            if (!MatchesExact(actual, value, kind, fuzzyFloat)) continue;
+                            if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
+                            next.Add(new HitItem { Address = pos + j, Kind = kind, LastValue = actual });
+                        }
                     }
                 }
             }
@@ -273,7 +325,7 @@ sealed class GameNumbers {
     public void Write(int value) {
         if (!Ready || value < 0 || value == previous) throw new Exception("请先筛选到唯一结果，并输入不同的新值。");
         WriteAddress(hits[0].Address, ValueKind.Int32, value, true, previous);
-        hits[0] = new HitItem { Address = hits[0].Address, LastValue = value };
+        hits[0] = new HitItem { Address = hits[0].Address, Kind = ValueKind.Int32, LastValue = value };
         previous = value;
         narrowed = true;
     }
@@ -282,8 +334,8 @@ sealed class GameNumbers {
         if (game.HasExited) throw new Exception("游戏已退出。");
         if (index < 0 || index >= hits.Count) throw new Exception("请选择要修改的候选条目。");
         var h = hits[index];
-        WriteAddress(h.Address, kind, value, false, 0);
-        hits[index] = new HitItem { Address = h.Address, LastValue = value };
+        WriteAddress(h.Address, h.Kind, value, false, 0);
+        hits[index] = new HitItem { Address = h.Address, Kind = h.Kind, LastValue = value };
         previous = value;
     }
 
@@ -351,21 +403,30 @@ sealed class GameNumbers {
 sealed class NumberWindow : Form {
     readonly Process game;
     readonly GameNumbers numbers;
-    readonly ComboBox typeBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 148 };
-    readonly TextBox current = new TextBox { Width = 148, Font = new Font("Microsoft YaHei", 11) };
-    readonly TextBox target = new TextBox { Width = 148, Font = new Font("Microsoft YaHei", 11) };
+    readonly bool attachedMode;
+    readonly ComboBox typeBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 186 };
+    readonly TextBox current = new TextBox { Width = 140, Font = new Font("Microsoft YaHei", 11) };
+    readonly TextBox target = new TextBox { Width = 128, Font = new Font("Microsoft YaHei", 11) };
     readonly CheckBox fuzzyCheck = new CheckBox { Text = "小数取整近似", AutoSize = true, Checked = true };
+    readonly CheckBox topMostCheck = new CheckBox { Text = "窗口置顶", AutoSize = true, Checked = false };
+    readonly Button helpBtn = SmallBtn("❓ 使用教程");
     readonly Button firstBtn = ButtonFor("首次精确搜索");
     readonly Button unknownBtn = ButtonFor("未知初始值");
     readonly Button nextExactBtn = ButtonFor("再次精确筛选");
     readonly Button incBtn = ButtonFor("变大 ↑");
     readonly Button decBtn = ButtonFor("变小 ↓");
     readonly Button sameBtn = ButtonFor("不变 =");
-    readonly Button applyBtn = ButtonFor("写入选中项");
-    readonly Button lockBtn = ButtonFor("锁定 / 解锁");
-    readonly Button clearLockBtn = ButtonFor("清空全部锁定");
-    readonly ListView list = new ListView { View = View.Details, FullRowSelect = true, GridLines = true, Width = 540, Height = 170 };
-    readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(540, 0) };
+    readonly Button applyBtn = ButtonFor("修改选中");
+    readonly Button lockBtn = ButtonFor("锁定/解锁");
+    readonly Button applyAllBtn = ButtonFor("全部修改");
+    readonly Button lockAllBtn = ButtonFor("全部锁定");
+    readonly Button nearbyBtn = ButtonFor("🔍 展开附近属性");
+    readonly Button clearLockBtn = ButtonFor("清空锁定");
+    readonly Button preset999Btn = SmallBtn("999");
+    readonly Button preset9999Btn = SmallBtn("9999");
+    readonly Button presetMaxBtn = SmallBtn("999999");
+    readonly ListView list = new ListView { View = View.Details, FullRowSelect = true, GridLines = true, Width = 560, Height = 175 };
+    readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(560, 0) };
     readonly System.Windows.Forms.Timer freezeTimer = new System.Windows.Forms.Timer { Interval = 150 };
     readonly CancellationTokenSource cancel = new CancellationTokenSource();
 
@@ -373,14 +434,28 @@ sealed class NumberWindow : Form {
         return new Button { Text = label, AutoSize = true, FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 2, 8, 2), BackColor = Color.FromArgb(32, 80, 70), ForeColor = Color.White };
     }
 
+    static Button SmallBtn(string label) {
+        return new Button { Text = label, AutoSize = true, FlatStyle = FlatStyle.Flat, Padding = new Padding(6, 1, 6, 1), BackColor = Color.FromArgb(232, 238, 232), ForeColor = Color.FromArgb(23, 68, 60) };
+    }
+
     static FlowLayoutPanel Row(params Control[] controls) {
-        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(560, 0), Margin = new Padding(0, 6, 0, 6) };
+        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(580, 0), Margin = new Padding(0, 5, 0, 5) };
         row.Controls.AddRange(controls);
         return row;
     }
 
-    NumberWindow(Process child) {
+    static string KindLabel(ValueKind k) {
+        switch (k) {
+            case ValueKind.Float: return "小数";
+            case ValueKind.Double: return "双精度";
+            case ValueKind.Int16: return "16位";
+            default: return "整数";
+        }
+    }
+
+    NumberWindow(Process child, bool attached) {
         game = child;
+        attachedMode = attached;
         numbers = new GameNumbers(child);
         Text = "绅士魔盒 · 通用单机数值修改器";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -390,26 +465,65 @@ sealed class NumberWindow : Form {
         Font = new Font("Microsoft YaHei", 9.5f);
         BackColor = Color.FromArgb(249, 248, 241); ForeColor = Color.FromArgb(23, 68, 60);
 
-        typeBox.Items.AddRange(new object[] { "32位整数 (金币/资源)", "Float 小数 (ACT血/体)", "Double 双精度", "16位整数 (属性/道具)" });
+        typeBox.Items.AddRange(new object[] {
+            "自动识别 (整数+小数，推荐)",
+            "32位整数 (金币/资源)",
+            "Float 小数 (ACT血/体)",
+            "Double 双精度",
+            "16位整数 (属性/道具)"
+        });
         typeBox.SelectedIndex = 0;
 
-        list.Columns.Add("编号", 58);
-        list.Columns.Add("当前值", 150);
-        list.Columns.Add("上次值", 150);
-        list.Columns.Add("锁定状态", 160);
+        list.Columns.Add("编号", 52);
+        list.Columns.Add("类型", 62);
+        list.Columns.Add("当前值", 148);
+        list.Columns.Add("上次值", 148);
+        list.Columns.Add("锁定状态", 132);
 
-        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(20) };
-        panel.Controls.Add(new Label { Text = game.ProcessName + "  ·  通用内存搜索 & 数值锁定", AutoSize = true, MaximumSize = new Size(540, 0), Font = new Font(Font.FontFamily, 13, FontStyle.Bold) });
-        panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(540, 0), Text = "适用于 ACT / RPG / SLG / ADV 单机游戏。已知数字用「首次精确搜索」；血条无数字时用「未知初始值」再配合「变小 / 变大 / 不变」筛选，筛到少量项后即可修改或锁定。" });
-        panel.Controls.Add(Row(new Label { Text = "数据类型", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, typeBox, fuzzyCheck));
-        panel.Controls.Add(Row(new Label { Text = "当前数值", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, current, firstBtn, unknownBtn));
+        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(18) };
+        panel.Controls.Add(new Label {
+            Text = game.ProcessName + (attached ? "（已附加运行中游戏）" : "") + "  ·  傻瓜化内存修改",
+            AutoSize = true, MaximumSize = new Size(560, 0), Font = new Font(Font.FontFamily, 12.5f, FontStyle.Bold)
+        });
+        panel.Controls.Add(new Label {
+            AutoSize = true, MaximumSize = new Size(560, 0),
+            Text = "默认「自动识别」同时搜索整数和小数，无需区分类型：输入当前数字点「首次精确搜索」→ 回游戏花钱/掉血 → 输入新数字点「再次精确筛选」→ 剩少量项后直接点「全部修改」或「全部锁定」即可！"
+        });
+        panel.Controls.Add(Row(new Label { Text = "搜索模式", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, typeBox, fuzzyCheck, topMostCheck, helpBtn));
+        panel.Controls.Add(Row(new Label { Text = "当前数值", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, current, firstBtn, unknownBtn));
         panel.Controls.Add(Row(nextExactBtn, incBtn, decBtn, sameBtn));
         panel.Controls.Add(list);
-        panel.Controls.Add(Row(new Label { Text = "目标数值", AutoSize = true, Margin = new Padding(0, 6, 8, 0) }, target, applyBtn, lockBtn, clearLockBtn));
+        panel.Controls.Add(Row(new Label { Text = "目标数值", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, target, preset999Btn, preset9999Btn, presetMaxBtn));
+        panel.Controls.Add(Row(applyBtn, lockBtn, applyAllBtn, lockAllBtn, nearbyBtn, clearLockBtn));
         panel.Controls.Add(status);
         Controls.Add(panel);
 
-        status.Text = "请先另存游戏进度。首次搜索支持精确数值或未知初始值（血条/体力条）。";
+        status.Text = attached
+            ? "已成功附加到运行中的游戏！直接输入眼前看到的数字（如金币/血量）点击「首次精确搜索」。"
+            : "游戏已启动。直接输入眼前看到的数字点「首次精确搜索」，或无数字血条点「未知初始值」。";
+        topMostCheck.CheckedChanged += delegate { TopMost = topMostCheck.Checked; };
+        helpBtn.Click += delegate {
+            MessageBox.Show(this,
+                "【绅士魔盒 · 通用单机内存修改器 3 步教程】\n\n" +
+                "一、修改已知数字（金币 / 血量 / 精力 / 道具数）：\n" +
+                "  1. 保持默认「自动识别 (整数+小数)」，不用管数据类型；\n" +
+                "  2. 输入当前看到的数字（如 500）→ 点「首次精确搜索」；\n" +
+                "  3. 回到游戏花钱/掉血让数字变化（如变成 450）→ 输入 450 点「再次精确筛选」；\n" +
+                "  4. 剩 1~20 项时，点快捷数值（999 / 9999 / 999999）→ 点「全部修改」或「全部锁定」！\n\n" +
+                "二、修改无数字血条 / 体力条：\n" +
+                "  1. 满血时点「未知初始值」记录内存快照；\n" +
+                "  2. 挨一下打掉血 → 点「变小 ↓」；回血 → 点「变大 ↑」；静止不动 → 点「不变 =」；\n" +
+                "  3. 筛到少量项后点「全部锁定」即可锁血！\n\n" +
+                "三、🔍 展开附近属性（搜 1 个值，带出整排主角属性）：\n" +
+                "  选中任意已找到的结果 → 点「🔍 展开附近属性」，回到游戏攻击/放技能/花钱，变动属性自动标黄！\n\n" +
+                "四、Steam / MTool 游戏提示：\n" +
+                "  先正常从 Steam 或 MTool 启动游戏，再在魔盒点「⚡ 内存修改」，会自动附加到运行中的游戏！\n" +
+                "  官方交流反馈 QQ 群：1124031281",
+                "使用教程 · 绅士魔盒", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        };
+        preset999Btn.Click += delegate { target.Text = "999"; };
+        preset9999Btn.Click += delegate { target.Text = "9999"; };
+        presetMaxBtn.Click += delegate { target.Text = "999999"; };
         firstBtn.Click += async delegate { await RunScan(CompareOp.Exact, false); };
         unknownBtn.Click += async delegate { await RunScan(CompareOp.Unknown, false); };
         nextExactBtn.Click += async delegate { await RunScan(CompareOp.Exact, true); };
@@ -418,6 +532,9 @@ sealed class NumberWindow : Form {
         sameBtn.Click += async delegate { await RunScan(CompareOp.Unchanged, true); };
         applyBtn.Click += delegate { ApplyTarget(false); };
         lockBtn.Click += delegate { ApplyTarget(true); };
+        applyAllBtn.Click += delegate { ApplyAllTargets(false); };
+        lockAllBtn.Click += delegate { ApplyAllTargets(true); };
+        nearbyBtn.Click += delegate { OpenNearbyWindow(); };
         clearLockBtn.Click += delegate {
             foreach (var l in numbers.GetLocks()) numbers.RemoveLock(l.Address);
             RefreshList();
@@ -435,7 +552,16 @@ sealed class NumberWindow : Form {
         Shown += delegate { game.EnableRaisingEvents = true; if (game.HasExited) Close(); UpdateButtons(); };
     }
 
-    ValueKind SelectedKind() { return (ValueKind)typeBox.SelectedIndex; }
+    ValueKind SelectedKind() {
+        switch (typeBox.SelectedIndex) {
+            case 0: return ValueKind.Auto;
+            case 1: return ValueKind.Int32;
+            case 2: return ValueKind.Float;
+            case 3: return ValueKind.Double;
+            case 4: return ValueKind.Int16;
+            default: return ValueKind.Auto;
+        }
+    }
 
     bool TryParseNumber(string text, out double val) {
         return double.TryParse((text ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out val)
@@ -447,7 +573,9 @@ sealed class NumberWindow : Form {
         firstBtn.Enabled = unknownBtn.Enabled = current.Enabled = typeBox.Enabled = true;
         nextExactBtn.Enabled = incBtn.Enabled = decBtn.Enabled = sameBtn.Enabled = hasCand;
         bool hasRow = list.SelectedIndices.Count > 0 || (!numbers.HasSnapshot && numbers.Count == 1);
-        applyBtn.Enabled = lockBtn.Enabled = hasRow && !game.HasExited;
+        applyBtn.Enabled = lockBtn.Enabled = nearbyBtn.Enabled = hasRow && !game.HasExited;
+        bool canBatch = !numbers.HasSnapshot && numbers.Count >= 1 && numbers.Count <= 20 && !game.HasExited;
+        applyAllBtn.Enabled = lockAllBtn.Enabled = canBatch;
         clearLockBtn.Enabled = numbers.GetLocks().Count > 0;
     }
 
@@ -458,8 +586,9 @@ sealed class NumberWindow : Form {
             for (int i = 0; i < numbers.Hits.Count; i++) {
                 var h = numbers.Hits[i];
                 double live;
-                string curStr = numbers.TryReadValue(h.Address, numbers.CurrentKind, out live) ? live.ToString("G9", CultureInfo.InvariantCulture) : "(不可读)";
+                string curStr = numbers.TryReadValue(h.Address, h.Kind, out live) ? live.ToString("G9", CultureInfo.InvariantCulture) : "(不可读)";
                 var item = new ListViewItem("#" + (i + 1));
+                item.SubItems.Add(KindLabel(h.Kind));
                 item.SubItems.Add(curStr);
                 item.SubItems.Add(h.LastValue.ToString("G9", CultureInfo.InvariantCulture));
                 item.SubItems.Add(numbers.IsLocked(h.Address) ? "● 已锁定" : "未锁定");
@@ -478,8 +607,8 @@ sealed class NumberWindow : Form {
             return;
         }
         var kind = SelectedKind();
-        bool fuzzy = fuzzyCheck.Checked && (kind == ValueKind.Float || kind == ValueKind.Double) && Math.Abs(val - Math.Round(val)) < 1e-6;
-        firstBtn.Enabled = unknownBtn.Enabled = nextExactBtn.Enabled = incBtn.Enabled = decBtn.Enabled = sameBtn.Enabled = applyBtn.Enabled = lockBtn.Enabled = false;
+        bool fuzzy = fuzzyCheck.Checked && (kind == ValueKind.Auto || kind == ValueKind.Float || kind == ValueKind.Double) && Math.Abs(val - Math.Round(val)) < 1e-6;
+        firstBtn.Enabled = unknownBtn.Enabled = nextExactBtn.Enabled = incBtn.Enabled = decBtn.Enabled = sameBtn.Enabled = applyBtn.Enabled = lockBtn.Enabled = applyAllBtn.Enabled = lockAllBtn.Enabled = false;
         status.Text = op == CompareOp.Unknown ? "正在记录内存快照…" : "搜索中…";
         try {
             await Task.Run(() => numbers.Scan(kind, op, val, refine, fuzzy, cancel.Token));
@@ -487,13 +616,15 @@ sealed class NumberWindow : Form {
             if (numbers.HasSnapshot) {
                 status.Text = "已记录初始快照。请回到游戏改变血量/体力/数值，再点击「变小 ↓」「变大 ↑」或「不变 =」。";
             } else if (numbers.Count == 0) {
-                status.Text = "未找到匹配值。请核对数据类型或重新搜索。";
+                status.Text = "未找到匹配值。请核对数字或重新搜索。";
             } else if (numbers.Count == 1) {
-                status.Text = "已定位到唯一结果！可在下方输入目标数值写入或锁定。";
+                status.Text = "已定位到唯一结果！点击上方快捷数值（999/9999/999999）再点「修改选中」或「锁定/解锁」。";
+            } else if (numbers.Count <= 20) {
+                status.Text = "剩余 " + numbers.Count + " 项！可直接点「全部修改」或「全部锁定」（适合 Unity 多副本数值），也可继续筛选。";
             } else if (numbers.Count <= 50) {
-                status.Text = "剩余 " + numbers.Count + " 项，已列在上方列表中。可继续筛选，或选中条目直接修改/锁定。";
+                status.Text = "剩余 " + numbers.Count + " 项，已列在列表中。建议再改变一次数值筛选到 20 项以内后一键修改。";
             } else {
-                status.Text = "匹配 " + numbers.Count + " 项。请改变游戏里的数值，继续筛选。";
+                status.Text = "匹配 " + numbers.Count + " 项。请回游戏改变一次该数值，再输入新数字点「再次精确筛选」。";
             }
         } catch (Exception e) {
             if (!IsDisposed) status.Text = e.Message;
@@ -507,7 +638,8 @@ sealed class NumberWindow : Form {
             status.Text = "请先在列表中选中一个条目。";
             return;
         }
-        long addr = numbers.Hits[idx].Address;
+        var hit = numbers.Hits[idx];
+        long addr = hit.Address;
         if (toggleLock && numbers.IsLocked(addr)) {
             numbers.RemoveLock(addr);
             RefreshList();
@@ -517,13 +649,13 @@ sealed class NumberWindow : Form {
         }
         double val;
         if (!TryParseNumber(target.Text, out val)) {
-            status.Text = "请先输入有效的目标数值。";
+            status.Text = "请先输入目标数值（或点 999 / 9999 / 999999 快捷按钮）。";
             return;
         }
         try {
             if (toggleLock) {
-                numbers.SetLock(addr, numbers.CurrentKind, val, "#" + (idx + 1));
-                status.Text = "已锁定第 #" + (idx + 1) + " 项为 " + val + "（自动保持数值）。";
+                numbers.SetLock(addr, hit.Kind, val, "#" + (idx + 1));
+                status.Text = "已锁定第 #" + (idx + 1) + " 项（" + KindLabel(hit.Kind) + "）为 " + val + "。";
             } else {
                 numbers.WriteHit(idx, val);
                 status.Text = "已写入 " + val + " 并回读成功，请回到游戏确认。";
@@ -535,6 +667,44 @@ sealed class NumberWindow : Form {
         UpdateButtons();
     }
 
+    void ApplyAllTargets(bool lockAll) {
+        if (numbers.HasSnapshot || numbers.Hits.Count == 0 || numbers.Hits.Count > 20) {
+            status.Text = "请先筛选到 1~20 项以内再使用批量修改。";
+            return;
+        }
+        double val;
+        if (!TryParseNumber(target.Text, out val)) {
+            status.Text = "请先输入目标数值（或点 999 / 9999 / 999999 快捷按钮）。";
+            return;
+        }
+        int okCount = 0;
+        for (int i = 0; i < numbers.Hits.Count; i++) {
+            var hit = numbers.Hits[i];
+            try {
+                if (lockAll) numbers.SetLock(hit.Address, hit.Kind, val, "#" + (i + 1));
+                else numbers.WriteHit(i, val);
+                okCount++;
+            } catch { }
+        }
+        RefreshList();
+        status.Text = lockAll
+            ? "已批量锁定 " + okCount + " / " + numbers.Hits.Count + " 项为 " + val + "！"
+            : "已批量修改 " + okCount + " / " + numbers.Hits.Count + " 项为 " + val + "，请回游戏确认！";
+        UpdateButtons();
+    }
+
+    void OpenNearbyWindow() {
+        int idx = list.SelectedIndices.Count > 0 ? list.SelectedIndices[0] : (numbers.Count == 1 ? 0 : -1);
+        if (idx < 0 || idx >= numbers.Hits.Count) {
+            status.Text = "请先在列表中选中一个已找到的数值，再展开附近属性。";
+            return;
+        }
+        var hit = numbers.Hits[idx];
+        var win = new NearbyWindow(game, numbers, hit.Address, hit.Kind, TopMost);
+        win.Show(this);
+        status.Text = "已展开第 #" + (idx + 1) + " 项前后 ±128 字节的附近属性！回到游戏动作/消费即可看到变动项自动高亮。";
+    }
+
     static string ShortHash(string text) {
         using (var sha = SHA256.Create()) {
             var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToLowerInvariant()));
@@ -542,11 +712,41 @@ sealed class NumberWindow : Form {
         }
     }
 
+    static Process FindRunningGame(string exe, string dir) {
+        var names = new List<string> { Path.GetFileNameWithoutExtension(exe) };
+        if (File.Exists(Path.Combine(dir, "MTool_Game.exe"))) names.Add("MTool_Game");
+        foreach (var name in names) {
+            try {
+                var procs = Process.GetProcessesByName(name);
+                foreach (var p in procs) {
+                    try {
+                        if (p.HasExited) { p.Dispose(); continue; }
+                        var _ = p.Handle;
+                        return p;
+                    } catch {
+                        try { p.Dispose(); } catch { }
+                    }
+                }
+            } catch { }
+        }
+        return null;
+    }
+
     [STAThread] static void Main(string[] args) {
         Application.EnableVisualStyles();
         try {
-            if (args.Length != 1 || !Path.IsPathRooted(args[0]) || !args[0].EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;
-            string exe = Path.GetFullPath(args[0]), stem = Path.GetFileNameWithoutExtension(exe);
+            bool attachOnly = false;
+            string rawExe = null;
+            if (args.Length == 1) {
+                rawExe = args[0];
+            } else if (args.Length == 2 && string.Equals(args[0], "--attach", StringComparison.OrdinalIgnoreCase)) {
+                attachOnly = true;
+                rawExe = args[1];
+            } else {
+                return;
+            }
+            if (!Path.IsPathRooted(rawExe) || !rawExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;
+            string exe = Path.GetFullPath(rawExe);
             string dir = Path.GetDirectoryName(exe);
             if (!File.Exists(exe)) return;
             bool created;
@@ -554,10 +754,274 @@ sealed class NumberWindow : Form {
                 if (!created) {
                     MessageBox.Show("该游戏的数值搜索窗口已打开。"); return;
                 }
+                var running = FindRunningGame(exe, dir);
+                if (running != null) {
+                    using (running) {
+                        Application.Run(new NumberWindow(running, true));
+                    }
+                    return;
+                }
+                if (attachOnly) {
+                    MessageBox.Show("未检测到正在运行的游戏进程。\n请先启动游戏（或通过 MTool 启动游戏），再点击「附加到运行中游戏」。", "绅士魔盒");
+                    return;
+                }
                 using (var child = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir })) {
-                    Application.Run(new NumberWindow(child));
+                    Application.Run(new NumberWindow(child, false));
                 }
             }
         } catch (Exception e) { MessageBox.Show(e.Message, "绅士魔盒"); }
+    }
+}
+
+sealed class NearbyWindow : Form {
+    const int HalfRange = 128;
+    const int SlotCount = (HalfRange * 2) / 4 + 1;
+    readonly Process game;
+    readonly GameNumbers numbers;
+    readonly long baseAddr;
+    readonly ValueKind baseKind;
+    readonly CheckBox smartFilter = new CheckBox { Text = "只看像属性的数值", AutoSize = true, Checked = true };
+    readonly CheckBox changedOnly = new CheckBox { Text = "只看变动过的项", AutoSize = true, Checked = false };
+    readonly CheckBox topMostCheck = new CheckBox { Text = "窗口置顶", AutoSize = true, Checked = false };
+    readonly Button resetBtn = MakeSmall("重置变动标记");
+    readonly Button nearbyHelpBtn = MakeSmall("❓ 怎么用");
+    readonly TextBox valBox = new TextBox { Width = 120, Font = new Font("Microsoft YaHei", 10.5f) };
+    readonly Button p999 = MakeSmall("999");
+    readonly Button p9999 = MakeSmall("9999");
+    readonly Button pMax = MakeSmall("999999");
+    readonly Button writeBtn = MakeBtn("修改选中");
+    readonly Button lockBtn = MakeBtn("🔒 锁定/解锁");
+    readonly ListView list = new ListView { View = View.Details, FullRowSelect = true, GridLines = true, Width = 600, Height = 290 };
+    readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(600, 0) };
+    readonly System.Windows.Forms.Timer pollTimer = new System.Windows.Forms.Timer { Interval = 300 };
+
+    sealed class SlotState {
+        public int Delta;
+        public long Address;
+        public ValueKind Kind;
+        public double InitialVal;
+        public double CurrentVal;
+        public bool Changed;
+        public bool Plausible;
+    }
+    readonly List<SlotState> slots = new List<SlotState>();
+    bool initialized;
+
+    static Button MakeBtn(string label) {
+        return new Button { Text = label, AutoSize = true, FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 2, 8, 2), BackColor = Color.FromArgb(32, 80, 70), ForeColor = Color.White };
+    }
+    static Button MakeSmall(string label) {
+        return new Button { Text = label, AutoSize = true, FlatStyle = FlatStyle.Flat, Padding = new Padding(6, 1, 6, 1), BackColor = Color.FromArgb(232, 238, 232), ForeColor = Color.FromArgb(23, 68, 60) };
+    }
+    static FlowLayoutPanel MakeRow(params Control[] controls) {
+        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(620, 0), Margin = new Padding(0, 4, 0, 4) };
+        row.Controls.AddRange(controls);
+        return row;
+    }
+
+    static bool IsPlausibleInt(int v) { return v >= 0 && v <= 9999999; }
+    static bool IsPlausibleFloat(float f) {
+        if (float.IsNaN(f) || float.IsInfinity(f)) return false;
+        float a = Math.Abs(f);
+        return a >= 0.01f && f >= -10000f && f <= 10000000f;
+    }
+
+    static void DecodeSlot(byte[] buf, int offset, bool isBase, ValueKind baseKind, out ValueKind kind, out double val, out bool plausible) {
+        int iv = BitConverter.ToInt32(buf, offset);
+        float fv = BitConverter.ToSingle(buf, offset);
+        if (isBase) {
+            kind = baseKind == ValueKind.Double ? ValueKind.Float : baseKind;
+            val = kind == ValueKind.Float ? (double)fv : (kind == ValueKind.Int16 ? BitConverter.ToInt16(buf, offset) : (double)iv);
+            plausible = true;
+            return;
+        }
+        bool okI = IsPlausibleInt(iv);
+        bool okF = IsPlausibleFloat(fv);
+        if (okF && (!okI || iv == 0)) {
+            kind = ValueKind.Float;
+            val = Math.Round(fv, 3);
+            plausible = true;
+        } else if (okI && iv != 0) {
+            kind = ValueKind.Int32;
+            val = iv;
+            plausible = true;
+        } else if (iv == 0) {
+            kind = baseKind == ValueKind.Float ? ValueKind.Float : ValueKind.Int32;
+            val = 0;
+            plausible = false;
+        } else {
+            kind = ValueKind.Int32;
+            val = iv;
+            plausible = false;
+        }
+    }
+
+    public NearbyWindow(Process proc, GameNumbers num, long centerAddress, ValueKind centerKind, bool initialTopMost) {
+        game = proc;
+        numbers = num;
+        baseAddr = centerAddress;
+        baseKind = centerKind;
+
+        Text = "绅士魔盒 · 主角附近属性实时探测（±128 字节）";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        StartPosition = FormStartPosition.CenterParent;
+        AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        MaximizeBox = false;
+        Font = new Font("Microsoft YaHei", 9.5f);
+        BackColor = Color.FromArgb(249, 248, 241); ForeColor = Color.FromArgb(23, 68, 60);
+        TopMost = initialTopMost;
+        topMostCheck.Checked = initialTopMost;
+
+        list.Columns.Add("偏移", 68);
+        list.Columns.Add("类型", 56);
+        list.Columns.Add("实时数值", 128);
+        list.Columns.Add("初始数值", 120);
+        list.Columns.Add("状态 / 提示", 206);
+
+        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(16) };
+        panel.Controls.Add(new Label {
+            Text = "🔍 主角附近属性探测（自动识别血量 / 蓝量 / 体力 / 攻击 / 防御 / 金币）",
+            AutoSize = true, MaximumSize = new Size(600, 0), Font = new Font(Font.FontFamily, 11.5f, FontStyle.Bold)
+        });
+        panel.Controls.Add(new Label {
+            AutoSize = true, MaximumSize = new Size(600, 0),
+            Text = "回到游戏里攻击、掉血、放技能或花钱，发生变动的属性会自动标黄！勾选「只看变动过的项」就能一眼认出每条属性并直接修改或锁定。"
+        });
+        panel.Controls.Add(MakeRow(smartFilter, changedOnly, topMostCheck, resetBtn, nearbyHelpBtn));
+        panel.Controls.Add(list);
+        panel.Controls.Add(MakeRow(new Label { Text = "目标数值", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, valBox, p999, p9999, pMax, writeBtn, lockBtn));
+        panel.Controls.Add(status);
+        Controls.Add(panel);
+
+        topMostCheck.CheckedChanged += delegate { TopMost = topMostCheck.Checked; };
+        nearbyHelpBtn.Click += delegate {
+            MessageBox.Show(this,
+                "【🔍 主角附近属性探测 使用教程】\n\n" +
+                "为什么好用？\n" +
+                "绝大多数游戏（Unity / 虚幻 / WolfRPG / ACT）都会把主角的血量、最大血量、蓝量、体力、攻击、防御、金币挨着存在同一块内存里。\n\n" +
+                "使用步骤：\n" +
+                "  1. 保持本窗口打开（可勾选「窗口置顶」方便边玩边看）；\n" +
+                "  2. 回到游戏里做一次动作（比如挥刀耗体力、放技能耗蓝、买东西花钱、挨打掉血）；\n" +
+                "  3. 窗口里发生变动的属性行会自动标黄显示「⚡ 数值已变动！」；\n" +
+                "  4. 勾选「只看变动过的项」就能一眼认出哪一行是目标属性；\n" +
+                "  5. 选中该行 → 点 999 / 9999 / 999999 → 点「修改选中」或「🔒 锁定/解锁」！",
+                "使用教程 · 主角附近属性探测", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        };
+        smartFilter.CheckedChanged += delegate { RenderList(); };
+        changedOnly.CheckedChanged += delegate { RenderList(); };
+        resetBtn.Click += delegate {
+            foreach (var s in slots) { s.InitialVal = s.CurrentVal; s.Changed = false; }
+            RenderList();
+            status.Text = "已重置变动标记。回到游戏触发一次数值变化，变动项会立刻高亮。";
+        };
+        p999.Click += delegate { valBox.Text = "999"; };
+        p9999.Click += delegate { valBox.Text = "9999"; };
+        pMax.Click += delegate { valBox.Text = "999999"; };
+        writeBtn.Click += delegate { ApplySelected(false); };
+        lockBtn.Click += delegate { ApplySelected(true); };
+
+        PollOnce();
+        pollTimer.Tick += delegate {
+            if (game.HasExited) { pollTimer.Stop(); Close(); return; }
+            PollOnce();
+        };
+        pollTimer.Start();
+        FormClosing += delegate { pollTimer.Stop(); };
+    }
+
+    void PollOnce() {
+        long start = baseAddr - HalfRange;
+        if (start < 0) start = 0;
+        var buf = new byte[SlotCount * 4];
+        if (!numbers.TryReadBytes(start, buf)) {
+            // Fallback: read slot by slot if near page boundary
+            for (int i = 0; i < SlotCount; i++) {
+                var one = new byte[4];
+                if (numbers.TryReadBytes(start + i * 4, one)) Buffer.BlockCopy(one, 0, buf, i * 4, 4);
+            }
+        }
+        bool anyChange = !initialized;
+        for (int i = 0; i < SlotCount; i++) {
+            long addr = start + i * 4;
+            int delta = (int)(addr - baseAddr);
+            ValueKind k; double v; bool pl;
+            DecodeSlot(buf, i * 4, delta == 0, baseKind, out k, out v, out pl);
+            if (!initialized) {
+                slots.Add(new SlotState { Delta = delta, Address = addr, Kind = k, InitialVal = v, CurrentVal = v, Changed = false, Plausible = pl });
+            } else {
+                var s = slots[i];
+                if (Math.Abs(v - s.CurrentVal) > 1e-4 || s.Kind != k) {
+                    s.Kind = k;
+                    s.CurrentVal = v;
+                    if (Math.Abs(v - s.InitialVal) > 1e-4) { s.Changed = true; s.Plausible = true; }
+                    anyChange = true;
+                }
+            }
+        }
+        initialized = true;
+        if (anyChange) RenderList();
+    }
+
+    void RenderList() {
+        long selectedAddr = list.SelectedItems.Count > 0 ? ((SlotState)list.SelectedItems[0].Tag).Address : -1;
+        list.BeginUpdate();
+        list.Items.Clear();
+        int shown = 0, changedCount = 0;
+        foreach (var s in slots) {
+            if (s.Changed) changedCount++;
+            if (changedOnly.Checked && !s.Changed && s.Delta != 0) continue;
+            if (smartFilter.Checked && !s.Plausible && !s.Changed && s.Delta != 0) continue;
+            string offStr = s.Delta == 0 ? "★ +0" : (s.Delta > 0 ? "+" + s.Delta : s.Delta.ToString());
+            string kStr = s.Kind == ValueKind.Float ? "小数" : (s.Kind == ValueKind.Int16 ? "16位" : "整数");
+            string curStr = s.CurrentVal.ToString("G9", CultureInfo.InvariantCulture);
+            string initStr = s.InitialVal.ToString("G9", CultureInfo.InvariantCulture);
+            bool locked = numbers.IsLocked(s.Address);
+            string note = locked ? "● 已锁定" : (s.Delta == 0 ? "当前基准项" : (s.Changed ? "⚡ 数值已变动！" : "相邻字段"));
+            var item = new ListViewItem(offStr);
+            item.SubItems.Add(kStr);
+            item.SubItems.Add(curStr);
+            item.SubItems.Add(initStr);
+            item.SubItems.Add(note);
+            item.Tag = s;
+            if (s.Changed) item.BackColor = Color.FromArgb(255, 246, 200);
+            else if (s.Delta == 0) item.BackColor = Color.FromArgb(228, 244, 236);
+            if (s.Address == selectedAddr) item.Selected = true;
+            list.Items.Add(item);
+            shown++;
+        }
+        list.EndUpdate();
+        status.Text = "实时监测中（每 0.3 秒刷新）：显示 " + shown + " 项附近属性，其中 " + changedCount + " 项发生过变动。";
+    }
+
+    void ApplySelected(bool toggleLock) {
+        if (list.SelectedItems.Count == 0) {
+            status.Text = "请先在列表中点击选中一行属性。";
+            return;
+        }
+        var s = (SlotState)list.SelectedItems[0].Tag;
+        if (toggleLock && numbers.IsLocked(s.Address)) {
+            numbers.RemoveLock(s.Address);
+            RenderList();
+            status.Text = "已取消偏移 " + s.Delta + " 的锁定。";
+            return;
+        }
+        double val;
+        if (!double.TryParse((valBox.Text ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out val) || double.IsNaN(val) || double.IsInfinity(val)) {
+            status.Text = "请先输入目标数值（或点 999 / 9999 / 999999）。";
+            return;
+        }
+        try {
+            if (toggleLock) {
+                numbers.SetLock(s.Address, s.Kind, val, "nearby" + s.Delta);
+                status.Text = "已锁定偏移 " + (s.Delta >= 0 ? "+" : "") + s.Delta + " 为 " + val + "！";
+            } else {
+                numbers.WriteAddress(s.Address, s.Kind, val, false, 0);
+                s.CurrentVal = val;
+                status.Text = "已将偏移 " + (s.Delta >= 0 ? "+" : "") + s.Delta + " 修改为 " + val + "，请回游戏确认！";
+            }
+            RenderList();
+        } catch (Exception e) {
+            status.Text = e.Message;
+        }
     }
 }

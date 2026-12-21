@@ -92,7 +92,19 @@ function locations(game) {
         knownEncrypted=company==='Playmeow' && product==='CaoCaosAmbition';
         if(process.env.USERPROFILE) {
           const low=folder(process.env.USERPROFILE,'AppData','LocalLow',company,product);
-          if(low){add(low);for(const sub of ['SaveData','save','saves'])add(folder(low,sub));}
+          if(low){
+            add(low);
+            for(const sub of ['SaveData','save','saves']) add(folder(low,sub));
+            try {
+              for(const ent of fs.readdirSync(low,{withFileTypes:true})) {
+                if(ent.isDirectory() && !/^(unity|analytics|cache|crashes|logs)$/i.test(ent.name)) {
+                  const subDir = path.join(low, ent.name);
+                  add(subDir);
+                  for(const sub of ['SaveData','save','saves']) add(folder(subDir,sub));
+                }
+              }
+            } catch {}
+          }
         }
       }
     }

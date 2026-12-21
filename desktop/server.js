@@ -11,17 +11,31 @@ const nds = require('./nds');
 const playerprefs = require('./playerprefs');
 const renpy = require('./renpy');
 const unreal = require('./unreal');
-const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '其他']);
+const rmvx = require('./rmvx');
+const snapshots = require('./snapshots');
+const emu = require('./emu');
+const APP_VERSION = '3.0.0';
+const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '掌机', '其他']);
 function inferGenre(game) {
   if (game.genre && GENRES.has(game.genre)) return game.genre;
   if (game.engine === 'NDS') return 'NDS';
-  if (game.engine === 'MV' || game.engine === 'MZ') return 'RPG';
+  if (game.engine === 'PSP' || game.engine === 'GBA') return '掌机';
+  if (['MV', 'MZ', 'VXAce', 'VX', 'XP', 'WolfRPG', 'EasyRPG'].includes(game.engine)) return 'RPG';
+  if (game.engine === 'SRPGStudio') return 'SLG';
   const name = String(game.name || '');
   if (/SLG|策略|三国|曹操|战棋|领主|经营/i.test(name)) return 'SLG';
   if (game.engine === 'RenPy') return 'ADV';
   if (/ACT|动作|无双|格斗|射击|横版/i.test(name)) return 'ACT';
   if (/ADV|AVG|视觉小说|恋爱|Gal/i.test(name)) return 'ADV';
   return 'RPG';
+}
+function compareSemver(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split(/[.-]/).map(x => Number(x) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split(/[.-]/).map(x => Number(x) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
 }
 const ROOT = __dirname;
 const DATA = process.env.AGY_DATA_DIR || ROOT;
@@ -42,6 +56,7 @@ if (!Array.isArray(games)) games = [];
 const defaults = {
   allAttack: false, oneHit: false, invincible: false, noclip: false,
   noEncounter: false, fastText: false, fastAnimation: false, shopStep99: false,
+  autoTranslate: true,
   moveRate: 1, expRate: 1, goldRate: 1, locks: {}
 };
 
@@ -62,8 +77,78 @@ function readNdsConfig() {
   const cfg = readJson(NDS_CONFIG_FILE, {});
   return {
     emulatorPath: typeof cfg.emulatorPath === 'string' ? cfg.emulatorPath : '',
-    cheatDbPath: typeof cfg.cheatDbPath === 'string' ? cfg.cheatDbPath : ''
+    cheatDbPath: typeof cfg.cheatDbPath === 'string' ? cfg.cheatDbPath : '',
+    pspEmulatorPath: typeof cfg.pspEmulatorPath === 'string' ? cfg.pspEmulatorPath : '',
+    gbaEmulatorPath: typeof cfg.gbaEmulatorPath === 'string' ? cfg.gbaEmulatorPath : '',
+    mtoolPath: typeof cfg.mtoolPath === 'string' ? cfg.mtoolPath : ''
   };
+}
+function scanLocalMtool() {
+  const skipDirs = new Set(['windows', 'programdata', '$recycle.bin', 'system volume information', 'node_modules', '.git', 'recovery', 'perflogs', 'msocache', 'winsxs', 'appdata']);
+  const priorityRoots = [];
+  const normalRoots = [];
+  const addTo = (arr, p) => { if (p && fs.lstatSync(p, { throwIfNoEntry: false })?.isDirectory()) arr.push(p); };
+
+  if (process.env.USERPROFILE) {
+    addTo(priorityRoots, path.join(process.env.USERPROFILE, 'Desktop'));
+    addTo(priorityRoots, path.join(process.env.USERPROFILE, 'Downloads'));
+    addTo(priorityRoots, path.join(process.env.USERPROFILE, 'Documents'));
+  }
+  for (const drive of ['D:', 'E:', 'F:', 'G:', 'C:']) {
+    for (const sub of ['BaiduNetdiskDownload', 'QuarkCloudDrive', 'MTool', 'Tool', 'Downloads', 'Games']) {
+      addTo(priorityRoots, path.join(drive + '\\', sub));
+    }
+    addTo(normalRoots, drive + '\\');
+  }
+  if (process.env.LOCALAPPDATA) addTo(normalRoots, path.join(process.env.LOCALAPPDATA, 'Programs'));
+
+  const found = [];
+  const seen = new Set();
+  const hiQueue = [];
+  const loQueue = [];
+  const enqueue = (dir, depth, high) => {
+    const key = dir.toLowerCase();
+    if (seen.has(key) || (hiQueue.length + loQueue.length) >= 15000) return;
+    seen.add(key);
+    (high ? hiQueue : loQueue).push({ dir, depth });
+  };
+
+  for (const r of priorityRoots) enqueue(r, 0, true);
+  for (const r of normalRoots) enqueue(r, 0, false);
+
+  function looksLikeMtool(dir, exeName) {
+    if (/^mtool\.exe$/i.test(exeName)) return true;
+    if (!/^tool\.exe$/i.test(exeName)) return false;
+    if (/mtool|翻译/i.test(dir)) return true;
+    try {
+      const names = fs.readdirSync(dir).map(n => n.toLowerCase());
+      return names.some(n => n.includes('mtool') || n === 'resources' || n === 'locales' || n === 'icudtl.dat');
+    } catch { return false; }
+  }
+
+  let hiIdx = 0, loIdx = 0, visited = 0;
+  while (visited < 15000 && found.length < 10) {
+    const item = hiIdx < hiQueue.length ? hiQueue[hiIdx++] : loIdx < loQueue.length ? loQueue[loIdx++] : null;
+    if (!item) break;
+    visited++;
+    const { dir, depth } = item;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      if (e.isFile() && /^(m?tool)\.exe$/i.test(e.name)) {
+        if (looksLikeMtool(dir, e.name)) {
+          const full = path.join(dir, e.name);
+          if (!found.some(x => x.toLowerCase() === full.toLowerCase())) found.push(full);
+        }
+      } else if (e.isDirectory() && depth < 5 && !e.name.startsWith('.')) {
+        if (skipDirs.has(e.name.toLowerCase())) continue;
+        const isPriority = /mtool|tool|baidu|quark|download|翻译|游戏/i.test(e.name);
+        enqueue(path.join(dir, e.name), depth + 1, isPriority);
+      }
+    }
+  }
+  found.sort((a, b) => Number(/mtool\.exe$/i.test(b)) - Number(/mtool\.exe$/i.test(a)));
+  return found;
 }
 function publicNdsConfig() {
   const cfg = readNdsConfig();
@@ -75,9 +160,20 @@ function publicNdsConfig() {
     emulatorPath: cfg.emulatorPath,
     emulatorKind: nds.detectEmulatorKind(cfg.emulatorPath),
     emulatorExists: !!cfg.emulatorPath && fs.existsSync(cfg.emulatorPath),
+    pspEmulatorPath: cfg.pspEmulatorPath,
+    pspEmulatorExists: !!cfg.pspEmulatorPath && fs.existsSync(cfg.pspEmulatorPath),
+    gbaEmulatorPath: cfg.gbaEmulatorPath,
+    gbaEmulatorExists: !!cfg.gbaEmulatorPath && fs.existsSync(cfg.gbaEmulatorPath),
+    mtoolPath: cfg.mtoolPath,
+    mtoolExists: !!cfg.mtoolPath && fs.existsSync(cfg.mtoolPath),
     cheatDbPath: cfg.cheatDbPath,
     cheatDbInfo
   };
+}
+function emuCheatFile(id) { return path.join(CONFIG_DIR, `${id}.emu.json`); }
+function readEmuCheats(id) {
+  const list = readJson(emuCheatFile(id), []);
+  return Array.isArray(list) ? list : [];
 }
 function readNdsState(id) {
   const saved = readJson(ndsCheatFile(id), {});
@@ -121,7 +217,7 @@ function displayGameName(title, root) {
 function gameFiles(dir, detectNested = false) {
   const root = path.resolve(dir);
   const roots = detectNested && path.basename(root).toLowerCase() === 'www' ? [path.dirname(root),root] : [root];
-  const detect = p => findGameRoot(p) || (detectNested && (renpy.detect(p) || unreal.detect(p) || saves.unity(p)));
+  const detect = p => findGameRoot(p) || (detectNested && (renpy.detect(p) || unreal.detect(p) || rmvx.detectClassicEngine(p) || saves.unity(p)));
   const direct = roots.map(detect).find(Boolean);
   if (direct) return direct;
   if (detectNested && fs.existsSync(root) && fs.statSync(root).isDirectory()) {
@@ -143,10 +239,74 @@ function findGameRoot(root) {
   }
 }
 function installed(game) {
-  if (game.launchOnly || game.engine === 'NDS' || game.engine === 'Unreal') return false;
+  if (game.launchOnly || ['NDS', 'PSP', 'GBA', 'Unreal', 'VXAce', 'VX', 'XP'].includes(game.engine)) return false;
   if (game.engine === 'RenPy') return renpy.isInstalled(game.dir);
   try { return fs.readFileSync(path.join(gameFiles(game.dir).js, 'plugins.js'), 'utf8').includes('AGY_TrainerBridge'); }
   catch { return false; }
+}
+function isMtoolDict(filePath) {
+  const st = fs.lstatSync(filePath, { throwIfNoEntry: false });
+  if (!st?.isFile() || st.size < 16 || st.size > 64 * 1024 * 1024) return false;
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const sample = Buffer.alloc(Math.min(st.size, 4096));
+    fs.readSync(fd, sample, 0, sample.length, 0);
+    const head = sample.toString('utf8').replace(/^\uFEFF/, '').trimStart();
+    if (!head.startsWith('{')) return false;
+    const pairs = head.match(/"(?:\\.|[^"\\])*"\s*:\s*"(?:\\.|[^"\\])*"/g) || [];
+    return pairs.length >= 2 || (pairs.length >= 1 && /trans|mtool|汉化|翻译|中文|zh|chs|cht/i.test(path.basename(filePath)));
+  } catch {
+    return false;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+const transCache = new Map();
+function findTranslationFile(game) {
+  if (game.transFile && fs.lstatSync(game.transFile, { throwIfNoEntry: false })?.isFile()) return game.transFile;
+  const root = path.resolve(game.dir);
+  const cached = transCache.get(root);
+  if (cached && Date.now() - cached.at < 15000) return cached.file;
+  const priority = [
+    path.join(root, 'ManualTransFile.json'),
+    path.join(root, 'www', 'ManualTransFile.json'),
+    path.join(root, 'TrsData.json'),
+    path.join(root, 'www', 'TrsData.json'),
+    path.join(root, 'Translation.json')
+  ];
+  for (const c of priority) {
+    if (fs.lstatSync(c, { throwIfNoEntry: false })?.isFile()) {
+      transCache.set(root, { file: c, at: Date.now() });
+      return c;
+    }
+  }
+  const ignoreDirs = new Set(['data', 'js', 'img', 'audio', 'movies', 'fonts', 'icon', 'save', 'locales', 'swiftshader']);
+  const ignoreFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json', 'manifest.json']);
+  const scanDirs = [root];
+  for (const sub of ['www', 'mtool', 'MTool', 'translate', 'translation', 'translations', 'patch', '汉化', '翻译']) {
+    const d = path.join(root, sub);
+    if (fs.lstatSync(d, { throwIfNoEntry: false })?.isDirectory()) scanDirs.push(d);
+  }
+  const found = [];
+  for (const dir of scanDirs) {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      if (!e.isFile() || !/\.json$/i.test(e.name)) continue;
+      if (ignoreFiles.has(e.name.toLowerCase())) continue;
+      if (ignoreDirs.has(path.basename(dir).toLowerCase())) continue;
+      const fp = path.join(dir, e.name);
+      if (isMtoolDict(fp)) {
+        const score = /trans|mtool|汉化|翻译|中文|zh|chs|cht/i.test(e.name) ? 2 : 1;
+        const size = fs.lstatSync(fp).size;
+        found.push({ fp, score, size });
+      }
+    }
+  }
+  found.sort((a, b) => b.score - a.score || b.size - a.size);
+  const picked = found.length ? found[0].fp : '';
+  transCache.set(root, { file: picked, at: Date.now() });
+  return picked;
 }
 function publicGame(game) {
   const s = sessions.get(game.id);
@@ -156,7 +316,12 @@ function publicGame(game) {
     const enabledCount = saved.enabledIds.length + saved.customCheats.filter(c => c.enabled).length;
     return { ...game, genre, canSearch: false, name: displayGameName(game.name, game.dir), installed: false, connected: false, enabledCheats: enabledCount };
   }
-  return { ...game, genre, canSearch: game.engine !== 'NDS' && fs.existsSync(path.join(ROOT,'AGYNumbers.exe')), name: displayGameName(game.name, game.dir), installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
+  if (game.engine === 'PSP' || game.engine === 'GBA') {
+    const enabledCount = readEmuCheats(game.id).filter(c => c.enabled).length;
+    return { ...game, genre, canSearch: false, name: displayGameName(game.name, game.dir), installed: false, connected: false, enabledCheats: enabledCount };
+  }
+  const transPath = findTranslationFile(game);
+  return { ...game, genre, transFile: transPath ? path.basename(transPath) : '', transPath, canSearch: !['NDS', 'PSP', 'GBA'].includes(game.engine) && fs.existsSync(path.join(ROOT,'AGYNumbers.exe')), name: displayGameName(game.name, game.dir), installed: installed(game), connected: !!s && Date.now() - s.lastSeen < 5000 };
 }
 function enqueue(id, command) {
   const list = queues.get(id) || [];
@@ -222,11 +387,12 @@ function unmount(game) {
 }
 function gameExecutable(root) {
   const helpers = new Set(['notification_helper.exe', 'crashpad_handler.exe', 'nacl_helper.exe',
-    'unitycrashhandler64.exe', 'unitycrashhandler32.exe']);
+    'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'config.exe', 'setting.exe', 'settings.exe',
+    'editor.exe', 'setup.exe', 'unins000.exe', 'crashreportclient.exe']);
   const files = fs.readdirSync(root, { withFileTypes: true })
     .filter(entry => entry.isFile() && /\.exe$/i.test(entry.name))
     .map(entry => entry.name);
-  const standard = files.find(name => name.toLowerCase() === 'game.exe');
+  const standard = files.find(name => name.toLowerCase() === 'game.exe') || files.find(name => name.toLowerCase() === 'gamepro.exe');
   if (standard) return standard;
   const candidates = files.filter(name => !helpers.has(name.toLowerCase()));
   const named = candidates.filter(name => name.toLowerCase() !== 'nw.exe');
@@ -235,6 +401,25 @@ function gameExecutable(root) {
   throw new Error('无法确定游戏主程序。请从游戏目录手动启动游戏，挂载完成后仍可连接修改器。');
 }
 async function launch(game, numbers=false) {
+  if (game.engine === 'PSP' || game.engine === 'GBA') {
+    const cfg = readNdsConfig();
+    const emuExe = game.engine === 'PSP' ? cfg.pspEmulatorPath : cfg.gbaEmulatorPath;
+    if (!emuExe || !fs.existsSync(emuExe)) {
+      throw new Error(game.engine === 'PSP'
+        ? '请先在「软件设置」中配置本机 PPSSPP 模拟器（PPSSPPWindows64.exe）。'
+        : '请先在「软件设置」中配置本机 GBA 模拟器（如 mGBA.exe / visualboyadvance-m.exe）。');
+    }
+    if (!game.romPath || !fs.existsSync(game.romPath)) throw new Error('找不到游戏 ROM 文件。');
+    const cheats = readEmuCheats(game.id);
+    if (cheats.length) {
+      if (game.engine === 'PSP') emu.syncPspCheats(game, cheats, emuExe);
+      else emu.syncGbaCheats(game, cheats);
+    }
+    const child = spawn(emuExe, [game.romPath], { cwd: path.dirname(emuExe), detached: true, stdio: 'ignore' });
+    await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+    child.unref();
+    return;
+  }
   if (game.engine === 'NDS') {
     const cfg = readNdsConfig();
     if (!cfg.emulatorPath || !fs.existsSync(cfg.emulatorPath)) {
@@ -253,7 +438,7 @@ async function launch(game, numbers=false) {
     child.unref();
     return;
   }
-  const root = (game.launchOnly || game.engine === 'RenPy' || game.engine === 'Unreal') ? game.dir : gameFiles(game.dir).root;
+  const root = (game.launchOnly || ['RenPy', 'Unreal', 'VXAce', 'VX', 'XP'].includes(game.engine)) ? game.dir : gameFiles(game.dir).root;
   const ueInfo = game.engine === 'Unreal' ? unreal.detect(root) : null;
   const exe = ueInfo ? ueInfo.shippingExe : path.join(root, (game.engine==='Unity' && saves.unity(root)?.exe) || (game.engine==='RenPy' && renpy.detect(root)?.exe) || gameExecutable(root));
   const helper = path.join(ROOT, 'AGYNumbers.exe');
@@ -331,9 +516,10 @@ public static class PickerFocus {
 function pickFile(kind = 'nds') {
   if (pendingPicker) return pendingPicker;
   const presets = {
-    nds: { title: '选择 NDS ROM 文件 (.nds)', filter: 'NDS ROM (*.nds)|*.nds|所有文件 (*.*)|*.*' },
-    exe: { title: '选择 NDS 模拟器主程序 (melonDS / DeSmuME)', filter: '可执行程序 (*.exe)|*.exe' },
-    dat: { title: '选择 NDS 金手指数据库 (usrcheat.dat)', filter: '金手指数据库 (*.dat)|*.dat|所有文件 (*.*)|*.*' }
+    nds: { title: '选择掌机 ROM 文件 (.nds / .iso / .cso / .gba)', filter: '掌机 ROM (*.nds;*.iso;*.cso;*.gba)|*.nds;*.iso;*.cso;*.gba|NDS (*.nds)|*.nds|PSP (*.iso;*.cso)|*.iso;*.cso|GBA (*.gba)|*.gba|所有文件 (*.*)|*.*' },
+    exe: { title: '选择模拟器主程序 (.exe)', filter: '可执行程序 (*.exe)|*.exe' },
+    dat: { title: '选择 NDS 金手指数据库 (usrcheat.dat)', filter: '金手指数据库 (*.dat)|*.dat|所有文件 (*.*)|*.*' },
+    json: { title: '选择 MTool 翻译文件 (ManualTransFile.json)', filter: 'MTool 翻译文件 (*.json)|*.json|所有文件 (*.*)|*.*' }
   };
   const preset = presets[kind] || presets.nds;
   const escPs = s => s.replace(/'/g, "''");
@@ -382,7 +568,7 @@ function bodyJson(req) {
 }
 function validateSettings(input) {
   const current = { ...defaults };
-  for (const key of ['allAttack','oneHit','invincible','noclip','noEncounter','fastText','fastAnimation','shopStep99']) {
+  for (const key of ['allAttack','oneHit','invincible','noclip','noEncounter','fastText','fastAnimation','shopStep99','autoTranslate']) {
     if (key in input) current[key] = !!input[key];
   }
   for (const key of ['moveRate','expRate','goldRate']) {
@@ -477,15 +663,32 @@ async function handler(req, res) {
           found.push({ root: ue.root, name: ue.name, engine: 'Unreal' });
           continue;
         }
+        const classic = rmvx.detectClassicEngine(root);
+        if (classic) {
+          found.push({ root: classic.root, name: classic.name, engine: classic.engine });
+          continue;
+        }
         if (saves.unity(root)) {
           found.push({root,name:path.basename(root),engine:'Unity'});
           continue;
         }
         for (const entry of entries) {
-          if (entry.isFile() && /\.nds$/i.test(entry.name)) {
+          if (!entry.isFile()) continue;
+          const fp = path.join(root, entry.name);
+          if (/\.nds$/i.test(entry.name)) {
             try {
-              const rom = nds.readRom(path.join(root, entry.name));
+              const rom = nds.readRom(fp);
               found.push({ root: rom.romPath, name: rom.name, engine: 'NDS', gameCode: rom.gameCode, crc32Hex: rom.crc32Hex });
+            } catch {}
+          } else if (/\.gba$/i.test(entry.name)) {
+            try {
+              const rom = emu.readGbaRom(fp);
+              found.push({ root: rom.romPath, name: rom.name, engine: 'GBA', gameCode: rom.gameCode });
+            } catch {}
+          } else if (/\.(iso|cso)$/i.test(entry.name)) {
+            try {
+              const rom = emu.readPspRom(fp);
+              found.push({ root: rom.romPath, name: rom.name, engine: 'PSP', gameCode: rom.gameCode });
             } catch {}
           }
         }
@@ -496,11 +699,52 @@ async function handler(req, res) {
       }
       return send(res,200,{found});
     }
+    if (req.method === 'GET' && url.pathname === '/api/update-check') {
+      try {
+        const resUp = await fetch('https://api.github.com/repos/laohuaishujie-max/AGY-H-Game-Trainer/releases/latest', {
+          headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'AGY-Box/' + APP_VERSION },
+          signal: AbortSignal.timeout(5000)
+        });
+        if (!resUp.ok) return send(res, 200, { currentVersion: APP_VERSION, hasUpdate: false, checked: false });
+        const rel = await resUp.json();
+        const latest = String(rel.tag_name || '').replace(/^v/i, '');
+        const setupAsset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
+        return send(res, 200, {
+          checked: true,
+          currentVersion: APP_VERSION,
+          latestVersion: latest,
+          hasUpdate: compareSemver(latest, APP_VERSION) > 0,
+          releaseUrl: rel.html_url || 'https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases',
+          downloadUrl: setupAsset?.browser_download_url || rel.html_url || '',
+          notes: String(rel.body || '').slice(0, 600),
+          publishedAt: rel.published_at || ''
+        });
+      } catch {
+        return send(res, 200, { currentVersion: APP_VERSION, hasUpdate: false, checked: false });
+      }
+    }
     if (req.method === 'GET' && url.pathname === '/api/games') return send(res, 200, { games: games.map(publicGame) });
     if (req.method === 'POST' && url.pathname === '/api/pick-folder') return send(res, 200, { path: await pickFolder() });
     if (req.method === 'POST' && url.pathname === '/api/pick-file') {
       const input = await bodyJson(req);
       return send(res, 200, { path: await pickFile(input.kind) });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/open-mtool-site') {
+      if (process.platform === 'win32') {
+        execFile('cmd.exe', ['/c', 'start', '', 'https://mtool.app/'], { windowsHide: true });
+      }
+      return send(res, 200, { ok: true, url: 'https://mtool.app/' });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/nds/scan-mtool') {
+      const found = scanLocalMtool();
+      let autoSelected = '';
+      if (found.length) {
+        const cfg = readNdsConfig();
+        cfg.mtoolPath = found[0];
+        autoSelected = found[0];
+        writeJson(NDS_CONFIG_FILE, cfg);
+      }
+      return send(res, 200, { found, autoSelected, config: publicNdsConfig() });
     }
     if (url.pathname === '/api/nds/config') {
       if (req.method === 'GET') return send(res, 200, publicNdsConfig());
@@ -514,6 +758,30 @@ async function handler(req, res) {
             if (!/\.exe$/i.test(full) || !fs.existsSync(full)) throw new Error('模拟器路径无效，请选择有效的 .exe 程序。');
             cfg.emulatorPath = full;
           } else cfg.emulatorPath = '';
+        }
+        if ('pspEmulatorPath' in input) {
+          const p = String(input.pspEmulatorPath || '').trim();
+          if (p) {
+            const full = path.resolve(p);
+            if (!/\.exe$/i.test(full) || !fs.existsSync(full)) throw new Error('PSP 模拟器路径无效，请选择有效的 .exe 程序。');
+            cfg.pspEmulatorPath = full;
+          } else cfg.pspEmulatorPath = '';
+        }
+        if ('gbaEmulatorPath' in input) {
+          const p = String(input.gbaEmulatorPath || '').trim();
+          if (p) {
+            const full = path.resolve(p);
+            if (!/\.exe$/i.test(full) || !fs.existsSync(full)) throw new Error('GBA 模拟器路径无效，请选择有效的 .exe 程序。');
+            cfg.gbaEmulatorPath = full;
+          } else cfg.gbaEmulatorPath = '';
+        }
+        if ('mtoolPath' in input) {
+          const p = String(input.mtoolPath || '').trim();
+          if (p) {
+            const full = path.resolve(p);
+            if (!/\.exe$/i.test(full) || !fs.existsSync(full)) throw new Error('MTool 路径无效，请选择有效的 MTool.exe / Tool.exe。');
+            cfg.mtoolPath = full;
+          } else cfg.mtoolPath = '';
         }
         if ('cheatDbPath' in input) {
           const p = String(input.cheatDbPath || '').trim();
@@ -531,6 +799,23 @@ async function handler(req, res) {
       const input = await bodyJson(req);
       if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('请选择游戏目录或 NDS ROM 文件。');
       const rawPath = path.resolve(input.path.trim());
+      if (/\.(iso|cso|gba)$/i.test(rawPath) && fs.lstatSync(rawPath, { throwIfNoEntry: false })?.isFile()) {
+        const rom = /\.gba$/i.test(rawPath) ? emu.readGbaRom(rawPath) : emu.readPspRom(rawPath);
+        const existing = games.find(g => g.engine === rom.engine && (g.romPath || '').toLowerCase() === rom.romPath.toLowerCase());
+        if (existing) return send(res, 200, { game: publicGame(existing) });
+        const game = {
+          id: crypto.randomUUID(),
+          dir: rom.dir,
+          romPath: rom.romPath,
+          name: rom.name,
+          engine: rom.engine,
+          gameCode: rom.gameCode,
+          cheatFileStem: rom.cheatFileStem
+        };
+        games.push(game);
+        writeJson(GAMES_FILE, games);
+        return send(res, 200, { game: publicGame(game) });
+      }
       if (/\.nds$/i.test(rawPath) && fs.lstatSync(rawPath, { throwIfNoEntry: false })?.isFile()) {
         const rom = nds.readRom(rawPath);
         const existing = games.find(g => g.engine === 'NDS' && (g.romPath || '').toLowerCase() === rom.romPath.toLowerCase());
@@ -557,7 +842,8 @@ async function handler(req, res) {
         const exe = saves.unity(root)?.exe || gameExecutable(root);
         const unity = fs.existsSync(path.join(root, 'UnityPlayer.dll')) &&
           fs.existsSync(path.join(root, path.basename(exe, path.extname(exe)) + '_Data'));
-        found = { root, name: path.basename(root), engine: unity ? 'Unity' : 'Windows', launchOnly: true };
+        const classic = !unity ? rmvx.detectClassicEngine(root) : null;
+        found = { root, name: path.basename(root), engine: unity ? 'Unity' : (classic?.engine || 'Windows'), launchOnly: true };
       } else {
         try { found = gameFiles(input.path.trim(), true); }
         catch (error) {
@@ -599,6 +885,59 @@ async function handler(req, res) {
     if (parts[0] === 'api' && parts[1] === 'games' && parts[2] && parts[3]) {
       const game = requireGame(parts[2]);
       const action = parts[3];
+      if (action === 'launch-mtool') {
+        if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
+        const cfg = readNdsConfig();
+        const root = (game.launchOnly || ['RenPy', 'Unreal', 'VXAce', 'VX', 'XP'].includes(game.engine)) ? game.dir : gameFiles(game.dir).root;
+        const ueInfo = game.engine === 'Unreal' ? unreal.detect(root) : null;
+        const exe = ueInfo ? ueInfo.shippingExe : path.join(root, (game.engine==='Unity' && saves.unity(root)?.exe) || (game.engine==='RenPy' && renpy.detect(root)?.exe) || gameExecutable(root));
+        const transFile = findTranslationFile(game);
+        const transName = transFile ? path.basename(transFile) : '翻译文件.json';
+        // 优先使用 MTool 自动生成的「与工具一同启动.bat」，可一步注入游戏并拉起 MTool
+        const batCandidates = ['与工具一同启动.bat', 'LaunchWithTool.bat'];
+        const batPath = batCandidates.map(n => path.join(root, n)).find(p => fs.existsSync(p));
+        if (batPath) {
+          const child = spawn(process.env.ComSpec || 'cmd.exe', ['/c', batPath], { cwd: root, detached: true, stdio: 'ignore', windowsHide: true });
+          await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+          child.unref();
+          const msg = transFile
+            ? `已通过 MTool 注入并启动游戏！若未显示中文，请在 MTool「翻译」页点击「导入翻译」加载 ${transName}（标题界面图片按钮不会翻译，进剧情后看字幕）。`
+            : '已通过 MTool 注入并启动游戏！请在 MTool 窗口中开启机翻或导入翻译文件。';
+          return send(res, 200, { ok: true, mode: 'bat', exe, transFile, message: msg });
+        }
+        if (!cfg.mtoolPath || !fs.existsSync(cfg.mtoolPath)) {
+          throw new Error('请先在「软件设置」中选择你电脑上的 MTool 主程序（Tool.exe 或 MTool.exe）。');
+        }
+        const mtoolDir = path.dirname(cfg.mtoolPath);
+        const launcherExe = path.join(mtoolDir, 'loaders', 'MToolLauncher.exe');
+        const launchTarget = fs.existsSync(launcherExe) ? launcherExe : cfg.mtoolPath;
+        const launchArgs = fs.existsSync(launcherExe) ? ['--zh'] : [mtoolDir];
+        const child = spawn(launchTarget, launchArgs, { cwd: mtoolDir, detached: true, stdio: 'ignore' });
+        await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+        child.unref();
+        const msg = transFile
+          ? `已打开 MTool！首次运行请把 ${path.basename(exe)} 拖进 MTool 启动游戏，并在「翻译」页导入 ${transName}；以后魔盒会自动一键注入启动。`
+          : `已打开 MTool！首次运行请把 ${path.basename(exe)} 拖进 MTool 启动游戏；以后魔盒会自动一键注入启动。`;
+        return send(res, 200, { ok: true, mode: 'mtool-gui', exe, transFile, message: msg });
+      }
+      if (action === 'translation') {
+        if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
+        const input = await bodyJson(req);
+        const p = String(input.path || '').trim();
+        if (p) {
+          const full = path.resolve(p);
+          const st = fs.lstatSync(full, { throwIfNoEntry: false });
+          if (!st?.isFile() || st.size > 32 * 1024 * 1024) throw new Error('翻译文件不存在或超过 32 MB 上限。');
+          const parsed = JSON.parse(fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, ''));
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('不是有效的 MTool 翻译 JSON 字典。');
+          game.transFile = full;
+        } else {
+          delete game.transFile;
+        }
+        writeJson(GAMES_FILE, games);
+        enqueue(game.id, { type: 'reloadTranslation' });
+        return send(res, 200, { game: publicGame(game) });
+      }
       if (action === 'genre') {
         if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
         const input = await bodyJson(req);
@@ -617,6 +956,93 @@ async function handler(req, res) {
         }
         return send(res, 405, { error: '方法不允许。' });
       }
+      if (action === 'snapshots') {
+        const sub = parts[4] || '';
+        const helpers = { unreal, renpy };
+        if (req.method === 'GET' && !sub) return send(res, 200, snapshots.listSnapshots(DATA, game, helpers));
+        if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
+        if (!sub) return send(res, 200, snapshots.createSnapshot(DATA, game, helpers, await bodyJson(req)));
+        if (sub === 'restore') {
+          const { snapshotId } = await bodyJson(req);
+          return send(res, 200, snapshots.restoreSnapshot(DATA, game, helpers, snapshotId));
+        }
+        if (sub === 'delete') {
+          const { snapshotId } = await bodyJson(req);
+          return send(res, 200, snapshots.deleteSnapshot(DATA, game.id, snapshotId));
+        }
+        return send(res, 404, { error: '接口不存在。' });
+      }
+      if (['VXAce', 'VX', 'XP'].includes(game.engine) && action === 'rmvx') {
+        if (req.method === 'GET') {
+          const saveId = url.searchParams.get('id');
+          if (saveId) return send(res, 200, rmvx.inspectSave(game.dir, saveId));
+          return send(res, 200, rmvx.listSaves(game.dir));
+        }
+        if (req.method === 'POST') return send(res, 200, rmvx.updateSave(game.dir, await bodyJson(req)));
+        return send(res, 405, { error: '方法不允许。' });
+      }
+      if (['VXAce', 'VX', 'XP'].includes(game.engine) && !['state','launch','numbers','saves','remove'].includes(action))
+        throw new Error('RPG Maker VX/XP 游戏请使用存档修改或通用内存修改面板。');
+      if ((game.engine === 'PSP' || game.engine === 'GBA') && action === 'emu') {
+        const sub = parts[4] || '';
+        if (req.method === 'GET' && !sub) {
+          return send(res, 200, { game: publicGame(game), config: publicNdsConfig(), cheats: readEmuCheats(game.id) });
+        }
+        if (req.method === 'GET' && sub === 'export') {
+          const cheats = readEmuCheats(game.id);
+          const ext = game.engine === 'PSP' ? 'ini' : 'cht';
+          const content = game.engine === 'PSP' ? emu.formatPspIni(game, cheats) : emu.formatGbaCht(cheats);
+          return send(res, 200, { fileName: `${game.cheatFileStem || game.name}.${ext}`, content });
+        }
+        if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
+        if (sub === 'toggle') {
+          const { id: cid, enabled } = await bodyJson(req);
+          const list = readEmuCheats(game.id);
+          const hit = list.find(c => c.id === cid);
+          if (!hit) throw new Error('找不到对应金手指。');
+          hit.enabled = !!enabled;
+          writeJson(emuCheatFile(game.id), list);
+          return send(res, 200, { game: publicGame(game), cheats: list });
+        }
+        if (sub === 'custom') {
+          const input = await bodyJson(req);
+          const name = String(input.name || '').trim();
+          if (!name || name.length > 120) throw new Error('请输入 1–120 字的金手指名称。');
+          const codes = game.engine === 'PSP' ? emu.normalizePspCodes(input.codes) : emu.normalizeGbaCodes(input.codes);
+          const list = readEmuCheats(game.id);
+          list.unshift({ id: 'emu-' + crypto.randomUUID().slice(0, 8), name, codes, enabled: input.enabled !== false });
+          writeJson(emuCheatFile(game.id), list);
+          return send(res, 200, { game: publicGame(game), cheats: list });
+        }
+        if (sub === 'batch' && game.engine === 'PSP') {
+          const { text } = await bodyJson(req);
+          const parsed = emu.parseCwCheatBatch(text);
+          if (!parsed.length) throw new Error('未识别到有效的 CWCheat 代码块（需包含 _C1 / _C0 与 _L 行）。');
+          const list = readEmuCheats(game.id);
+          for (const item of parsed) {
+            list.push({ id: 'emu-' + crypto.randomUUID().slice(0, 8), ...item });
+          }
+          writeJson(emuCheatFile(game.id), list);
+          return send(res, 200, { game: publicGame(game), added: parsed.length, cheats: list });
+        }
+        if (sub === 'delete-custom') {
+          const { id: cid } = await bodyJson(req);
+          const list = readEmuCheats(game.id).filter(c => c.id !== cid);
+          writeJson(emuCheatFile(game.id), list);
+          return send(res, 200, { game: publicGame(game), cheats: list });
+        }
+        if (sub === 'sync') {
+          const cfg = readNdsConfig();
+          const list = readEmuCheats(game.id);
+          const result = game.engine === 'PSP'
+            ? emu.syncPspCheats(game, list, cfg.pspEmulatorPath)
+            : emu.syncGbaCheats(game, list);
+          return send(res, 200, result);
+        }
+        return send(res, 404, { error: '接口不存在。' });
+      }
+      if ((game.engine === 'PSP' || game.engine === 'GBA') && !['state','launch','saves','remove'].includes(action))
+        throw new Error('掌机游戏请使用金手指面板操作。');
       if (game.engine === 'Unreal' && action === 'unreal') {
         if (req.method === 'GET') {
           const saveId = url.searchParams.get('id');
@@ -761,8 +1187,8 @@ async function handler(req, res) {
         return send(res, 200, { queued: changes.length });
       }
       if (action === 'saves') {
-        const ueDirs = game.engine === 'Unreal' ? unreal.findSaveDirs(game.dir) : [];
-        const dir = game.engine === 'NDS' ? game.dir : game.engine === 'RenPy' ? renpy.findSavesDir(game.dir) : game.engine === 'Unreal' ? (ueDirs[0] || game.dir) : path.join(path.dirname(gameFiles(game.dir).js),'save');
+        const src = snapshots.resolveSaveSource(game, { unreal, renpy });
+        const dir = src.dir || game.dir;
         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw Error('未找到默认 save 文件夹，请先在游戏中存档或检查自定义存档路径。');
         execFile(path.join(process.env.SystemRoot,'explorer.exe'),[dir]);
         return send(res,200,{ok:true});
@@ -788,7 +1214,9 @@ async function handler(req, res) {
         sessions.delete(game.id); queues.delete(game.id);
         try { fs.unlinkSync(configFile(game.id)); } catch {}
         try { fs.unlinkSync(ndsCheatFile(game.id)); } catch {}
+        try { fs.unlinkSync(emuCheatFile(game.id)); } catch {}
         try { fs.unlinkSync(renpyConfigFile(game.id)); } catch {}
+        try { snapshots.purgeGameSnapshots(DATA, game.id); } catch {}
         return send(res, 200, { ok: true });
       }
       if (action === 'settings') {
@@ -822,6 +1250,23 @@ async function handler(req, res) {
         s.snapshot = input.state;
         s.lastSeen = Date.now();
         return send(res, 200, { ok: true });
+      }
+      if (req.method === 'GET' && parts[2] === 'translation') {
+        const id = url.searchParams.get('gameId');
+        const s = sessions.get(id);
+        if (!s || s.session !== url.searchParams.get('session')) throw new Error('桥接会话已失效。');
+        const game = requireGame(id);
+        const file = findTranslationFile(game);
+        if (!file) return send(res, 200, { found: false, map: {} });
+        const st = fs.lstatSync(file, { throwIfNoEntry: false });
+        if (!st?.isFile() || st.size > 32 * 1024 * 1024) return send(res, 200, { found: false, map: {} });
+        try {
+          const parsed = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return send(res, 200, { found: false, map: {} });
+          return send(res, 200, { found: true, fileName: path.basename(file), map: parsed });
+        } catch {
+          return send(res, 200, { found: false, map: {} });
+        }
       }
       if (req.method === 'GET' && parts[2] === 'commands') {
         const id = url.searchParams.get('gameId');

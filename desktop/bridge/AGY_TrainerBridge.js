@@ -23,8 +23,55 @@
   var settings = {
     allAttack: false, oneHit: false, invincible: false, noclip: false,
     noEncounter: false, fastText: false, fastAnimation: false, shopStep99: false,
+    autoTranslate: true,
     moveRate: 1, expRate: 1, goldRate: 1, locks: {}
   };
+  var transMap = Object.create(null);
+  var transCount = 0;
+  var transFetched = false;
+  var transBusy = false;
+
+  function loadTranslation(force) {
+    if (!ready || transBusy || (!force && transFetched)) return;
+    transBusy = true;
+    request('GET', '/api/bridge/translation?gameId=' + encodeURIComponent(gameId) + '&session=' + encodeURIComponent(session), null, function (ok, res) {
+      transBusy = false;
+      if (!ok || !res) return;
+      transFetched = true;
+      transMap = Object.create(null);
+      transCount = 0;
+      if (res.found && res.map && typeof res.map === 'object') {
+        var keys = Object.keys(res.map);
+        for (var i = 0; i < keys.length; i++) {
+          var k = keys[i], v = res.map[k];
+          if (typeof v === 'string' && v.length) { transMap[k] = v; transCount++; }
+        }
+      }
+    });
+  }
+
+  function translateText(text) {
+    if (!settings.autoTranslate || !transCount || typeof text !== 'string' || !text.length) return text;
+    if (Object.prototype.hasOwnProperty.call(transMap, text)) return transMap[text];
+    var trimmed = text.trim();
+    if (trimmed && trimmed !== text && Object.prototype.hasOwnProperty.call(transMap, trimmed)) {
+      return text.replace(trimmed, transMap[trimmed]);
+    }
+    if (text.indexOf('\n') >= 0) {
+      var lines = text.split('\n');
+      var changed = false;
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        if (Object.prototype.hasOwnProperty.call(transMap, line)) { lines[i] = transMap[line]; changed = true; }
+        else {
+          var lt = line.trim();
+          if (lt && Object.prototype.hasOwnProperty.call(transMap, lt)) { lines[i] = line.replace(lt, transMap[lt]); changed = true; }
+        }
+      }
+      if (changed) return lines.join('\n');
+    }
+    return text;
+  }
 
   function request(method, route, data, done) {
     var xhr = new XMLHttpRequest();
@@ -108,7 +155,8 @@
     var value = finite(command.value, 0);
     var actor, data, kind, amount;
     switch (command.type) {
-      case 'settings': applySettings(command.value); break;
+      case 'settings': applySettings(command.value); if (settings.autoTranslate) loadTranslation(false); break;
+      case 'reloadTranslation': loadTranslation(true); break;
       case 'gold': $gameParty.gainGold(integer(value, 0) - $gameParty.gold()); break;
       case 'heal': $gameParty.members().forEach(function (a) { a.setHp(a.mhp); a.setMp(a.mmp); a.setTp(100); }); break;
       case 'actor':
@@ -145,6 +193,7 @@
     if (!ready) {
       request('POST', '/api/bridge/hello', { gameId: gameId, session: session }, function (ok) {
         ready = ok; busy = false;
+        if (ok && settings.autoTranslate) loadTranslation(false);
       });
       return;
     }
@@ -237,4 +286,46 @@
   }
   accelerate(typeof Sprite_Animation !== 'undefined' ? Sprite_Animation : null);
   accelerate(typeof Sprite_AnimationMV !== 'undefined' ? Sprite_AnimationMV : null);
+
+  if (typeof Game_Message !== 'undefined' && Game_Message.prototype) {
+    if (Game_Message.prototype.add) {
+      var origMsgAdd = Game_Message.prototype.add;
+      Game_Message.prototype.add = function (text) {
+        return origMsgAdd.call(this, translateText(text));
+      };
+    }
+    if (Game_Message.prototype.setChoices) {
+      var origSetChoices = Game_Message.prototype.setChoices;
+      Game_Message.prototype.setChoices = function (choices, defaultType, cancelType) {
+        var mapped = Array.isArray(choices) ? choices.map(translateText) : choices;
+        return origSetChoices.call(this, mapped, defaultType, cancelType);
+      };
+    }
+    if (Game_Message.prototype.setSpeakerName) {
+      var origSpeaker = Game_Message.prototype.setSpeakerName;
+      Game_Message.prototype.setSpeakerName = function (speakerName) {
+        return origSpeaker.call(this, translateText(speakerName));
+      };
+    }
+  }
+  if (typeof Window_Base !== 'undefined' && Window_Base.prototype) {
+    if (Window_Base.prototype.drawText) {
+      var origDrawText = Window_Base.prototype.drawText;
+      Window_Base.prototype.drawText = function (text, x, y, maxWidth, align) {
+        return origDrawText.call(this, translateText(text), x, y, maxWidth, align);
+      };
+    }
+    if (Window_Base.prototype.drawTextEx) {
+      var origDrawTextEx = Window_Base.prototype.drawTextEx;
+      Window_Base.prototype.drawTextEx = function (text, x, y, width) {
+        return origDrawTextEx.call(this, translateText(text), x, y, width);
+      };
+    }
+  }
+  if (typeof Bitmap !== 'undefined' && Bitmap.prototype && Bitmap.prototype.drawText) {
+    var origBmpDrawText = Bitmap.prototype.drawText;
+    Bitmap.prototype.drawText = function (text, x, y, maxWidth, lineHeight, align) {
+      return origBmpDrawText.call(this, translateText(text), x, y, maxWidth, lineHeight, align);
+    };
+  }
 })();

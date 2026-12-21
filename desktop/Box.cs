@@ -14,7 +14,7 @@ class Box : Form {
         Application.Run(new Box());
     }
     Box(){
-        Text="绅士魔盒 · AGY Box 2.6";
+        Text="绅士魔盒 · AGY Box 3.0";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
         ClientSize=new Size(1280,800);
@@ -44,7 +44,7 @@ class Box : Form {
             browser.CoreWebView2.NavigationStarting+=(s,e)=>{
                 if(e.Uri.StartsWith("http://127.0.0.1:18473/")) return;
                 e.Cancel=true;
-                if(e.Uri.StartsWith("mailto:2196618702@qq.com") || e.Uri.StartsWith("https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/")){
+                if(e.Uri.StartsWith("mailto:2196618702@qq.com") || e.Uri.StartsWith("https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/") || e.Uri.StartsWith("https://mtool.app/")){
                     try {Process.Start(e.Uri);} catch {MessageBox.Show("请先配置默认浏览器或邮箱客户端。");}
                 }
             };

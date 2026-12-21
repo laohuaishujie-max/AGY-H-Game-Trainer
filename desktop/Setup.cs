@@ -40,9 +40,9 @@ class Setup {
 
     [STAThread] static void Main() {
         string baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AGYBox");
-        string target = Path.Combine(baseDir, "2.6");
+        string target = Path.Combine(baseDir, "3.0");
         if (MessageBox.Show(
-            "安装绅士魔盒 2.6 并创建桌面快捷方式？\n\n" +
+            "安装绅士魔盒 3.0 并创建桌面快捷方式？\n\n" +
             "安装位置：" + target + "\n" +
             "安装时会自动关闭并卸载旧版本，保留你的游戏库和设置。\n" +
             "需要 Microsoft Edge WebView2 运行时。",
@@ -69,8 +69,8 @@ class Setup {
             link.Save();
 
             string msg = cleaned > 0
-                ? "已安装 2.6，并自动卸载清理了 " + cleaned + " 个旧版本（游戏库与设置已保留）。\n现在打开绅士魔盒吗？"
-                : "已安装 2.6。现在打开绅士魔盒吗？";
+                ? "已安装 3.0，并自动卸载清理了 " + cleaned + " 个旧版本（游戏库与设置已保留）。\n现在打开绅士魔盒吗？"
+                : "已安装 3.0。现在打开绅士魔盒吗？";
             if (MessageBox.Show(msg, "绅士魔盒", MessageBoxButtons.YesNo) == DialogResult.Yes) Process.Start(exe);
         } catch (Exception ex) {
             MessageBox.Show(ex.Message, "安装失败");

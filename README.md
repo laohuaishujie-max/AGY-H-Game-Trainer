@@ -2,13 +2,20 @@
 
 面向 RPG Maker MV / MZ 制作的 18+ 单机游戏（黄油），支持在 Windows 本机实时调整游戏数据。打开即可使用，无需账号、设备码或激活码。游戏目录和每款游戏的设置保存在自己的电脑上。
 
-## 绅士魔盒 AGY Box 2.6 · Windows x64
+## 绅士魔盒 AGY Box 3.0 · Windows x64
 
-**[下载安装包](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v2.6.0/AGY-Box-2.6-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v2.6.0)
+**[下载安装包](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v3.0.0/AGY-Box-3.0-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v3.0.0)
 
 直接双击安装包即可覆盖升级，安装器会自动关闭并卸载旧版本，完整保留你的游戏库与设置。内置 Node.js，需要 Microsoft Edge WebView2 运行时。安装包未做数字签名。
 
-- **新增 Unreal Engine（虚幻引擎）专项支持**：自动识别虚幻引擎游戏并跳过外层启动壳，直连真正的 `*-Win64-Shipping.exe` 进程使用通用内存修改器；内置 **`.sav` 存档可视化编辑器**（支持标准 GVAS 及 UE4/UE5 多块 Zlib 压缩存档），提供「★ 常用精选」视图以及 **金钱/货币拉满、行动点/体力拉满、压力/不安清零、解锁商店/区域开关** 一键按钮，写入前自动检测游戏进程是否已关闭并自动备份原档。
+- **新增全界面内置使用教程**：主界面侧边栏、每个游戏引擎详情页工具栏、独立内存修改器与附近属性探测窗均内置「❓ 使用教程」一键指引，安装包同目录同时附带 `使用教程.txt`。
+- **新增傻瓜化内存修改器升级（Unity IL2CPP / ACT / WolfRPG）**：支持「自动识别 (整数+小数)」一次扫描、一键 `999 / 9999 / 999999` 批量修改与全部锁定、窗口置顶、自动附加已运行游戏（含 Steam / MTool 启动），以及 **「🔍 一键展开主角附近属性」**（实时监测 ±128 字节相邻属性，变动自动标黄）。
+- **新增内置 MTool 自动翻译加载（MV / MZ）与通用 MTool 启动**：MV / MZ 自动扫描并读取游戏目录及子文件夹下的 `ManualTransFile.json` / `翻译文件.json` 等任意命名的 MTool 翻译 JSON（也可手动导入），挂载桥接后免开 MTool 实时汉化；WolfRPG / Unity 等游戏支持自动扫描本机 MTool（未装一键直达官网）并通过「与工具一同启动.bat」一键注入启动。
+- **新增 RPG Maker VX Ace / VX / XP（`.rvdata2` / `.rvdata` / `.rxdata`）离线存档修改**：纯 JS 解析 Ruby Marshal 4.8 二进制存档，直接修改金币、角色等级/HP/MP、变量并自动备份；同时自动识别 **Wolf RPG、SRPG Studio、EasyRPG**。
+- **新增通用「存档快照箱」**：在左侧「存档管理」支持对全引擎游戏一键创建带备注的存档快照，随时一键回档还原（还原前自动备份当前进度）。
+- **新增软件内自动检查更新**：启动时静默检测 GitHub 最新版本并在顶部提示，也可在「软件设置」手动点击立即检查更新。
+- **新增 PSP（PPSSPP）& GBA 掌机金手指支持**：在原有 NDS 金手指基础上新增 `.iso` / `.cso`（自动识别 Disc ID、支持批量粘贴 CWCheat 并同步 `PPSSPP/Cheats/*.ini`）与 `.gba`（自动识别 Game ID 并同步 `.cht`）。
+- **Unreal Engine（虚幻引擎）专项支持**：自动识别虚幻引擎游戏并跳过外层启动壳，直连真正的 `*-Win64-Shipping.exe` 进程使用通用内存修改器；内置 **`.sav` 存档可视化编辑器**（支持标准 GVAS 及 UE4/UE5 多块 Zlib 压缩存档），按当前游戏存档动态匹配 **「★ 智能精选」** 与专属快捷按钮，写入前自动检测游戏进程并备份原档。
 - **全玩法分类管理**：独立桌面窗口，支持按 **RPG / ACT / SLG / ADV / NDS / 其他** 分类筛选游戏、扫描本机、管理存档、切换中英日韩界面和自定义主页壁纸。
 - **NDS 掌机模拟器金手指**：支持扫描与添加 `.nds` ROM，导入 `usrcheat.dat` 金手指库（自动精确匹配 CRC32，并兼容汉化/改版 ROM 按 Game ID 匹配），支持单选分组互斥、手动添加自定义 Action Replay 代码，并一键同步写入 **melonDS (`.mch`)** / **DeSmuME (`.dct`)** 启动游戏。
 - **Ren'Py 引擎专项支持**：自动识别 Ren'Py 游戏，无损挂载 `zz_agy_trainer.rpy`（卸载还原自动清理，不修改任何原版文件）。支持游戏内按 `F8`（或 `Shift+G`）呼出魔盒浮窗修改变量/开关与尝试解锁画廊，并支持一键开启开发者模式（`Shift+D`）、控制台（`Shift+O`）、快进未读对话与强制回滚。
@@ -22,12 +29,14 @@
 
 **部分游戏暂未适配专用存档。** 能加入游戏库或启动游戏，不代表能直接解析离线加密存档。即使使用同一引擎，不同游戏和版本的存档格式也可能不同。
 
-| 引擎或平台 | 2.6 支持情况 |
+| 引擎或平台 | 3.0 支持情况 |
 | --- | --- |
-| Unreal Engine（虚幻引擎） | 自动直连 `*-Win64-Shipping.exe` 进行通用内存修改，支持标准 GVAS 与 UE4/UE5 多块 Zlib 压缩 `.sav` 存档可视化修改、一键拉满与自动备份。 |
-| RPG Maker MV / MZ | 兼容的游戏可挂载桥接进行实时修改。回想解锁依赖开关命名，独立画廊需另行适配。 |
+| Unreal Engine（虚幻引擎） | 自动直连 `*-Win64-Shipping.exe` 进行通用内存修改，支持标准 GVAS 与 UE4/UE5 多块 Zlib 压缩 `.sav` 存档智能精选修改与自动备份。 |
+| RPG Maker MV / MZ | 兼容的游戏可挂载桥接进行实时修改，支持自动扫描加载 MTool 翻译 JSON 实时汉化（免开 MTool）。回想解锁依赖开关命名，独立画廊需另行适配。 |
+| RPG Maker VX Ace / VX / XP | 内置纯 JS Ruby Marshal 存档编辑器，支持离线修改 `.rvdata2`/`.rvdata`/`.rxdata` 金币、角色与变量，并支持通用内存修改。 |
+| Wolf RPG / SRPG Studio / EasyRPG | 自动扫描识别并接入通用单机内存修改器与存档快照箱。 |
 | Ren'Py（SLG / ADV） | 支持无损挂载游戏内 `F8` 修改菜单、开发者模式、控制台、快进未读与强制回滚。 |
-| Nintendo DS（`.nds`） | 支持 `usrcheat.dat` 金手指库匹配、自定义 AR 代码，并自动同步至 melonDS / DeSmuME。 |
+| 掌机模拟器（NDS / PSP / GBA） | 支持 NDS `usrcheat.dat` 金手指库与 melonDS/DeSmuME 同步；支持 PSP CWCheat 批量导入与 PPSSPP `.ini` 同步；支持 GBA 金手指与 `.cht` 同步。 |
 | Unity 游戏 | 支持 PlayerPrefs 注册表修改、部分已适配二进制存档、明文 JSON 存档（上限 8 MB）及通用内存修改。 |
 | 其他 Windows 单机（ACT / RPG / SLG / ADV） | 支持通用单机内存修改器（Int32 / Int16 / Float / Double、模糊搜索、数值锁定）及部分明文 JSON 存档。 |
 | 加密存档或带校验的存档 | 暂不支持通用离线修改，建议使用通用内存修改器。 |
@@ -85,7 +94,7 @@ node tests/bridge-test.js
 
 在 Windows 上用 Node.js 24.16.0 x64 和 .NET Framework 的 C# 编译器运行 `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1`，成品在 dist 目录。打包会附上该 Node.js 版本的第三方许可证。
 
-作者：老槐树 · 兼容问题反馈：2196618702@qq.com。反馈时请附游戏名、引擎、游戏版本及未生效的功能。
+作者：老槐树 · 官方交流与问题反馈 QQ 群：**1124031281** · 邮箱反馈：2196618702@qq.com。反馈时请附游戏名、引擎、游戏版本及未生效的功能。
 
 ## 许可证
 
