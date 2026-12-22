@@ -208,21 +208,59 @@ const TYPE_SPECS = [
 
 function parseProperties(raw) {
   const found = [];
+  const seenOffsets = new Set();
+  const isUe54File = /\+\+UE5\+Release-5\.[4-9]/.test(raw.subarray(0, Math.min(raw.length, 256)).toString('ascii'));
+  const pushProp = item => {
+    if (seenOffsets.has(item.offset)) return;
+    seenOffsets.add(item.offset);
+    found.push(item);
+  };
   for (const spec of TYPE_SPECS) {
     let idx = 0;
     while ((idx = raw.indexOf(spec.needle, idx)) !== -1) {
       const after = idx + spec.needle.length;
       if (after + 10 > raw.length) break;
-      const size = raw.readInt32LE(after);
-      const arrIdx = raw.readInt32LE(after + 4);
-      if (size === spec.size && arrIdx >= 0 && arrIdx < 10000) {
+      const w0 = raw.readInt32LE(after);
+      const w1 = raw.readInt32LE(after + 4);
+      const isClassic = !isUe54File && w0 === spec.size && w1 >= 0 && w1 < 10000;
+      const isUe54 = !isClassic && w0 === 0 && w1 === spec.size;
+      if (isClassic || isUe54) {
         const rawName = readNameBefore(raw, idx);
         if (rawName && !/^(StructProperty|ArrayProperty|MapProperty|SetProperty|StrProperty|NameProperty|ObjectProperty)$/.test(rawName)) {
-          if (spec.type === 'bool') {
+          if (isUe54) {
+            const flags = raw[after + 8];
+            const hasGuid = (flags & 0x02) !== 0;
+            // UE 5.4 FPropertyTag flags: 0x01 HasArrayIndex, 0x02 HasPropertyGuid, 0x04 HasPropertyExtensions, 0x10 BoolTrue
+            if (spec.type === 'bool' && (flags & ~0x16) === 0 && (flags & 0x01) === 0 && (flags & 0x04) === 0) {
+              pushProp({
+                name: cleanPropName(rawName),
+                type: 'bool',
+                offset: after + 8,
+                isUe54Bool: true,
+                value: (flags & 0x10) !== 0
+              });
+            } else if (spec.type !== 'bool' && (flags & 0x01) === 0 && (flags & 0x04) === 0 && (flags & ~0x02) === 0) {
+              const valOffset = after + 9 + (hasGuid ? 16 : 0);
+              if (valOffset + spec.size <= raw.length) {
+                let value;
+                if (spec.type === 'int') value = raw.readInt32LE(valOffset);
+                else if (spec.type === 'float') value = Number(raw.readFloatLE(valOffset).toPrecision(7));
+                else value = Number(raw.readDoubleLE(valOffset).toPrecision(12));
+                if (Number.isFinite(value)) {
+                  pushProp({
+                    name: cleanPropName(rawName),
+                    type: spec.type,
+                    offset: valOffset,
+                    value
+                  });
+                }
+              }
+            }
+          } else if (spec.type === 'bool') {
             const b = raw[after + 8];
             const hasGuid = raw[after + 9];
             if ((b === 0 || b === 1) && (hasGuid === 0 || hasGuid === 1)) {
-              found.push({
+              pushProp({
                 name: cleanPropName(rawName),
                 type: 'bool',
                 offset: after + 8,
@@ -238,7 +276,7 @@ function parseProperties(raw) {
               else if (spec.type === 'float') value = Number(raw.readFloatLE(valOffset).toPrecision(7));
               else value = Number(raw.readDoubleLE(valOffset).toPrecision(12));
               if (Number.isFinite(value)) {
-                found.push({
+                pushProp({
                   name: cleanPropName(rawName),
                   type: spec.type,
                   offset: valOffset,
@@ -472,7 +510,8 @@ function updateSave(gameDir, input) {
     const p = byId.get(propId);
     if (!p) throw new Error(`找不到属性 ${propId}，请重新加载存档。`);
     if (p.type === 'bool') {
-      nextRaw[p.offset] = newVal ? 1 : 0;
+      if (p.isUe54Bool) nextRaw[p.offset] = newVal ? (nextRaw[p.offset] | 0x10) : (nextRaw[p.offset] & ~0x10);
+      else nextRaw[p.offset] = newVal ? 1 : 0;
     } else if (p.type === 'int') {
       const n = Number(newVal);
       if (!Number.isInteger(n) || n < -2147483648 || n > 2147483647) throw new Error(`${p.name} 需要输入 32 位整数。`);
