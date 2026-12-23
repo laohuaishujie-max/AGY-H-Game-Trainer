@@ -189,7 +189,7 @@ html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
 <button id="feedbackBtn"><i>&#xE8BD;</i>问题反馈</button>
 <button id="supportBtn"><i>&#xEB51;</i>赞助作者</button>
 <button id="settingsBtn"><i>&#xE71D;</i>软件设置</button></nav>
-<div class="owner" id="ownerCard" style="cursor:pointer" title="点击复制官方 QQ 群号 1124031281"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 3.0 · QQ群 1124031281</small></div></div></aside>
+<div class="owner" id="ownerCard" style="cursor:pointer" title="点击复制官方 QQ 群号 1124031281"><img src="/avatar.png" alt=""><div>老槐树<small>AGY Box 3.1 · QQ群 1124031281</small></div></div></aside>
 <main class="main"><div id="updateBanner" class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:12px" hidden><span id="updateText"></span><div class="row"><a id="updateLink" href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases" style="font-weight:700;color:#21534a">前往下载新版 ↗</a><button type="button" id="updateDismiss" style="padding:4px 10px;font-size:12px">稍后</button></div></div><div class="home"><h1>我的游戏<small id="total"></small></h1><div><button id="guideTop">📖 使用教程</button><button id="scanTop">扫描本机</button><button id="addNds">＋ 添加掌机 ROM</button><button id="addGame" class="primary">＋ 添加游戏</button></div></div>
 <div id="library"><section class="hero" id="hero"></section><div class="listTitle"><h2>全部游戏</h2><select id="order"><option value="recent">按最近游玩排序</option><option value="name">按游戏名称排序</option></select></div><div class="genre-bar" id="genreBar"></div><div class="library" id="games"></div></div>
 <div id="content" hidden></div></main></div>
@@ -604,7 +604,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     <div class="nds-path" id="ndsDbPath">${ndsCfg.cheatDbInfo?.valid?'NDS 金手指库：'+esc(ndsCfg.cheatDbPath)+'（共 '+ndsCfg.cheatDbInfo.gameCount+' 款游戏）':ndsCfg.cheatDbPath?'金手指库无效：'+esc(ndsCfg.cheatDbPath):'尚未导入 usrcheat.dat 金手指数据库'}</div>
     <div class="row"><button id="pickNdsDb" type="button">导入 usrcheat.dat</button><button id="clearNdsDb" type="button">清除</button></div>
     <strong>软件版本与更新 · 交流反馈 QQ 群：1124031281</strong>
-    <div class="row"><button id="checkUpdateNow" type="button" class="primary">立即检查更新 (当前 3.0)</button><button id="copyQQSettings" type="button">复制 QQ 群号 1124031281</button><a href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases">查看版本更新 ↗</a></div>
+    <div class="row"><button id="checkUpdateNow" type="button" class="primary">立即检查更新 (当前 3.1)</button><button id="copyQQSettings" type="button">复制 QQ 群号 1124031281</button><a href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases">查看版本更新 ↗</a></div>
     <small id="updateStatus" role="status"></small>
     <strong>主页壁纸</strong><div class="preview"></div>
     <div><button id="chooseBg">选择图片</button><button id="restoreBg">恢复默认</button></div>
@@ -722,7 +722,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       <small id="offlineReport" hidden>当前版本未接通在线反馈，请导出邮件草稿并发送给作者。</small>
       <label>游戏名称<input id="reportName" list="titles" maxlength="200" required></label>
       <datalist id="titles">${games.map(g=>'<option value="'+esc(g.name)+'"></option>').join('')}</datalist>
-      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="3.0"></label></div>
+      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="3.1"></label></div>
       <label>问题描述<textarea id="description" rows="3" maxlength="3000" required placeholder="请描述操作步骤和遇到的问题"></textarea></label>
       <input type="file" hidden multiple id="screenFile" accept="image/png,image/jpeg,image/webp">
       <button type="button" id="attach">Ctrl+V 粘贴或多选截图（最多 9 张）</button>
@@ -807,7 +807,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       }
       throw Error('截图合计过大，请移除部分图片或导出邮件草稿。');
     }
-    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'3.0',description:$('#description').value.trim()};}
+    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'3.1',description:$('#description').value.trim()};}
     $('#draft').onclick=()=>{
       if(!form.reportValidity())return;
       const data=report();
@@ -843,7 +843,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     if(!games.length){modal('存档快照管理','请先添加游戏。');return;}
     const curId = selected && games.some(g=>g.id===selected) ? selected : games[0].id;
     modal('存档快照管理',`
-      <div class="row"><select id="snapGame" style="flex:1">${games.map(g=>`<option value="${g.id}" ${g.id===curId?'selected':''}>${esc(g.name)} · ${esc(g.engine)}</option>`).join('')}</select><button type="button" id="snapOpenDir">打开存档目录</button></div>
+      <div class="row"><select id="snapGame" style="flex:1">${games.map(g=>`<option value="${g.id}" ${g.id===curId?'selected':''}>${esc(g.name)} · ${esc(g.engine)}</option>`).join('')}</select><button type="button" id="snapImport" title="导入全CG/全回想存档并自动备份原档">📥 导入/替换存档</button><button type="button" id="snapOpenDir">打开存档目录</button></div>
       <div id="snapSource" class="nds-path">正在检测存档目录…</div>
       <div class="row"><input id="snapName" style="flex:1" placeholder="快照备注（例如：第3章分支前）" maxlength="80"><button type="button" id="snapCreate" class="primary">＋ 创建当前存档快照</button></div>
       <div id="snapList" class="list"></div>
@@ -863,6 +863,16 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     sel.onchange=loadSnaps;
     $('#snapOpenDir').onclick=async()=>{try{await api(`/api/games/${sel.value}/saves`,'POST');}catch(e){note(e.message,true);}};
+    $('#snapImport').onclick=async()=>{
+      if(!confirm('请选择下载好的全回想/通关存档文件夹。\n\n导入前魔盒会先自动帮你创建一份「原档快照」，方便随时一键还原！\n确认继续？'))return;
+      try{
+        const picked=await api('/api/pick-folder','POST');
+        if(!picked.path)return;
+        const r=await api(`/api/games/${sel.value}/snapshots/import`,'POST',{sourcePath:picked.path});
+        note(`已自动备份原档并导入 ${r.importedCount} 个存档文件！进游戏即可查看。`);
+        await loadSnaps();
+      }catch(e){note(e.message,true);}
+    };
     $('#snapCreate').onclick=async()=>{
       try{
         await api(`/api/games/${sel.value}/snapshots`,'POST',{name:nameEl.value.trim()});
@@ -902,7 +912,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (['VXAce', 'VX', 'XP'].includes(g.engine)) {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">RPG Maker ${esc(g.engine)} · ${esc(g.dir)}</p></div><button class="primary" data-action="launch">▶　启动游戏</button></div>
-      <div class="toolbar">${g.canSearch?'<button data-action="numbers" class="primary">启动并搜索数值（通用内存修改）</button>':''}<button id="rmvxOpenSaves">打开游戏/存档目录</button><button type="button" data-guide="rm">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar">${g.canSearch?'<button data-action="numbers" class="primary">启动并搜索数值（通用内存修改）</button>':''}<button id="rmvxOpenSaves">打开游戏/存档目录</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="rm">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       <div class="notice">💡 使用提示：纯 JS 解析 Ruby Marshal 存档（.rvdata2 / .rvdata / .rxdata）。修改前请先关闭游戏，保存时自动备份 .bak，重开游戏读档生效。</div>
       <section class="box"><div class="section"><h2>RPG Maker ${esc(g.engine)} 离线存档修改</h2><button id="rmvxRefresh">重新检测</button></div>
       <div class="row" style="margin-bottom:10px"><select id="rmvxSlot"></select><button id="rmvxSaveBtn" class="primary" disabled>备份并保存修改</button></div>
@@ -914,7 +924,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     if (g.engine === 'PSP' || g.engine === 'GBA') {
       const isPsp = g.engine === 'PSP';
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${isPsp?'PSP (PPSSPP)':'Game Boy Advance'} · ID: ${esc(g.gameCode||'')}<br>${esc(g.romPath||g.dir)}</p></div><button class="primary" data-action="launch">▶　启动游戏</button></div>
-      <div class="toolbar"><button id="emuSync" class="primary">同步金手指到模拟器 (${isPsp?'.ini':'.cht'})</button><button id="emuExport">导出金手指文件</button><button id="emuOpenSettings">配置模拟器</button><button type="button" data-guide="emu">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar"><button id="emuSync" class="primary">同步金手指到模拟器 (${isPsp?'.ini':'.cht'})</button><button id="emuExport">导出金手指文件</button><button id="emuOpenSettings">配置模拟器</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="emu">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       <div id="emuStatus" class="notice" hidden></div>
       <section class="box"><div class="section"><h2>${esc(g.engine)} 金手指开关列表 <small id="emuCount"></small></h2></div>
       <div id="emuList"><div class="empty">加载中…</div></div></section>
@@ -931,7 +941,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (g.engine === 'Unreal') {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">Unreal Engine (虚幻引擎) · ${esc(g.dir)}</p></div><button class="primary" data-action="launch">▶　启动游戏</button></div>
-      <div class="toolbar">${g.canSearch?'<button data-action="numbers" class="primary">启动并搜索数值（直连 Shipping 进程）</button>':''}<button id="ueOpenSaves">打开存档目录</button><button type="button" data-guide="unreal">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar">${g.canSearch?'<button data-action="numbers" class="primary">启动并搜索数值（直连 Shipping 进程）</button>':''}<button id="ueOpenSaves">打开存档目录</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="unreal">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       <div class="notice">💡 使用提示：修改下方 .sav 存档前请<strong>先彻底关闭游戏</strong>，点击「备份并保存修改」后再重新启动游戏并选择<strong>读档 (Load)</strong> 即可生效。如果想在游戏运行中直接改，请点上方「启动并搜索数值」。</div>
       <section class="box"><div class="section"><h2>虚幻存档修改 (.sav)</h2><button id="ueRefresh">重新检测存档</button></div>
       <div class="row" style="margin-bottom:10px"><select id="ueSlot" style="max-width:100%"></select><button id="ueSaveBtn" class="primary" disabled>备份并保存修改</button></div>
@@ -950,7 +960,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (g.engine === 'RenPy') {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">Ren'Py · ${esc(g.dir)}</p></div><span class="status ${g.installed?'on':''}">${g.installed?'● 修改脚本已挂载':'○ 尚未挂载'}</span><button class="primary" data-action="launch">▶　启动游戏</button></div>
-      <div class="toolbar"><button data-action="mount" class="primary">挂载修改脚本</button><button data-action="unmount">卸载还原</button>${g.canSearch?'<button data-action="numbers">启动并搜索数值</button>':''}<button type="button" data-guide="renpy">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar"><button data-action="mount" class="primary">挂载修改脚本</button><button data-action="unmount">卸载还原</button>${g.canSearch?'<button data-action="numbers">启动并搜索数值</button>':''}<button data-action="saves">📂 打开存档位置</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="renpy">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       <div class="notice">${g.installed ? '已挂载 zz_agy_trainer.rpy（不修改任何原版文件）。启动游戏后按 F8（或 Shift+G）打开魔盒浮窗修改变量/好感度/解锁画廊；Shift+O 打开控制台；Shift+D 打开开发者菜单。' : '尚未挂载修改脚本。先在下方勾选需要的功能，再点击「挂载修改脚本」并启动游戏。卸载还原会自动清除脚本，不损伤原游戏。'}</div>
       <div id="renpyGrid" class="grid"><div class="empty">正在读取配置…</div></div>`;
       setupRenpyPanel(g);
@@ -958,7 +968,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (g.engine === 'NDS') {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">Nintendo DS · Game ID: ${esc(g.gameCode||'')} · CRC32: ${esc(g.crc32Hex||'')}<br>${esc(g.romPath||g.dir)}</p></div><button class="primary" data-action="launch">▶　启动游戏</button></div>
-      <div class="toolbar"><button id="ndsSync" class="primary">同步金手指到模拟器</button><button id="ndsExportMch">导出 .mch (melonDS)</button><button id="ndsExportDct">导出 .dct (DeSmuME)</button><button id="ndsOpenSettings">配置模拟器 / 金手指库</button><button type="button" data-guide="emu">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar"><button id="ndsSync" class="primary">同步金手指到模拟器</button><button id="ndsExportMch">导出 .mch (melonDS)</button><button id="ndsExportDct">导出 .dct (DeSmuME)</button><button id="ndsOpenSettings">配置模拟器 / 金手指库</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="emu">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       <div id="ndsStatus" class="notice" hidden></div>
       <section class="box"><div class="section"><h2>金手指开关列表 <small id="ndsCount"></small></h2><label style="font-size:13px"><input type="checkbox" id="ndsOnlyOn"> 仅看已开启</label></div>
       <div class="row" style="margin-bottom:12px"><input class="search" id="ndsSearch" style="margin:0" placeholder="搜索金手指名称或分组…"><select id="ndsFolder"><option value="">全部分组</option></select></div>
@@ -975,7 +985,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (g.launchOnly) {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div></div>
-      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="launch-mtool">🌐 通过 MTool 启动</button>${g.canSearch?'<button data-action="numbers" class="primary">⚡ 内存修改（自动附加）</button>':''}<button type="button" data-guide="memory">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="launch-mtool">🌐 通过 MTool 启动</button>${g.canSearch?'<button data-action="numbers" class="primary">⚡ 内存修改（自动附加）</button>':''}<button data-action="saves">📂 打开存档位置</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="memory">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       ${g.transFile?'<div class="notice">🌐 已自动检测到翻译文件 <strong>'+esc(g.transFile)+'</strong>：可在「软件设置」配置 MTool.exe 后点击上方「🌐 通过 MTool 启动」直接带翻译游玩。</div>':''}
       ${g.canSearch?`<section class="box" style="margin-bottom:14px"><div class="section"><h2>傻瓜化单机内存修改器（Unity / ACT / RPG / SLG）</h2><button data-action="numbers" class="primary">启动 / 附加修改器</button></div>
       <p style="margin:0;color:#56706c">支持所有 Windows 单机游戏（含 Unity IL2CPP 加密存档游戏）。如果游戏已经启动（含 MTool 启动），点击按钮会<strong>自动附加到运行中的游戏</strong>！默认「自动识别」同时搜索整数与小数，支持一键 9999/999999、全部修改/全部锁定、无数字血条搜索与窗口置顶。</p></section>`:''}
@@ -985,6 +995,12 @@ RPG · 角色扮演|RPG|RPG|RPG
       <div id="ppList" class="list"></div></section>`:''}
       <section class="box"><div class="section"><h2>存档检测</h2><button id="checkSaves">重新检测</button></div>
       <div id="detected" role="status">正在查找本机存档…</div></section>
+      ${g.engine==='Unity'?`<details class="box" style="margin-top:14px"><summary style="cursor:pointer;color:#56706c;font-size:13px">高级开发者信息 · 查看 Unity 内部结构（IL2CPP / Mono，普通玩家无需操作）</summary>
+      <div style="margin-top:10px"><div class="section"><h2 style="font-size:14px">元数据解析结果</h2><button id="umRefresh" type="button">重新解析</button></div>
+      <div id="umMeta" class="nds-path" style="margin-bottom:10px">正在扫描…</div>
+      <div id="umKeywords" class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
+      <input class="search" id="umSearch" placeholder="搜索游戏内部类名或字段（例如 Player / SaveData / Gallery / Money）">
+      <div id="umList" class="list" style="max-height:260px;overflow:auto"></div></div></details>`:''}
       <details id="manual" class="box"><summary style="cursor:pointer">手动选择 JSON 存档</summary>
       <div class="notice">关闭游戏后选择 UTF-8 明文 JSON 存档，修改后导出副本。请先备份原档，再按原文件名替换并读档。加密、二进制和带校验的存档暂不支持。</div>
       <section class="box"><div class="section"><h2>离线存档修改</h2>
@@ -995,11 +1011,11 @@ RPG · 角色扮演|RPG|RPG|RPG
       <div id="saveFields" class="list"></div></section>
       </details>`;
       setupEditor(g);
-      if (g.engine === 'Unity') setupPlayerPrefs(g);
+      if (g.engine === 'Unity') { setupUnityMeta(g); setupPlayerPrefs(g); }
       return;
     }
     $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}${g.transFile?' · 🌐 '+esc(g.transFile):''}</p></div><span id="connection" class="status ${g.connected?'on':''}">${g.connected?'● 已连接':'○ 未连接'}</span><button class="primary" data-action="launch">▶　启动游戏</button></div>
-      <div class="toolbar"><button data-action="mount" class="primary">挂载桥接</button><button data-action="unmount">卸载还原</button><button type="button" data-pick-trans="${g.id}">🌐 ${g.transFile?'更换翻译 JSON':'导入翻译 JSON'}</button><button type="button" data-guide="rm">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar"><button data-action="mount" class="primary">挂载桥接</button><button data-action="unmount">卸载还原</button><button type="button" data-pick-trans="${g.id}">🌐 ${g.transFile?'更换翻译 JSON':'导入翻译 JSON'}</button><button data-action="saves">📂 打开存档位置</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="rm">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       ${g.transFile?'<div class="notice">🌐 已识别 MTool 翻译文件 <strong>'+esc(g.transFile)+'</strong>：挂载桥接后启动游戏将自动实时汉化（免开 MTool，可在下方「快捷开关 → 内置 MTool 翻译」随时开关）。</div>':''}
       ${!g.installed?'<div class="notice">尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。</div>':!g.connected?'<div class="notice">等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。</div>':''}
       <nav class="tabs">${[['quick','快捷开关'],['actors','角色 & 金币'],['items','物品 / 装备'],['variables','变量 & 开关'],['recall','回想解锁'],['maps','地图']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</nav><div id="panel">${renderPanel()}</div>`;
@@ -1615,6 +1631,44 @@ RPG · 角色扮演|RPG|RPG|RPG
     scan();
   }
 
+  function setupUnityMeta(game) {
+    const metaEl = $('#umMeta'), kwEl = $('#umKeywords'), listEl = $('#umList'), searchEl = $('#umSearch'), refreshBtn = $('#umRefresh');
+    if (!metaEl || !listEl) return;
+    let data = { classes: [], keywords: [] };
+    function draw() {
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      const rows = (data.classes || []).filter(c => !q || c.name.toLowerCase().includes(q) || (c.fields || []).some(f => f.toLowerCase().includes(q)));
+      if (!rows.length) {
+        listEl.innerHTML = `<div class="empty">${esc(data.error || data.note || '未匹配到核心游戏类。')}</div>`;
+        return;
+      }
+      listEl.innerHTML = rows.slice(0, 30).map(c => `<div class="entry" style="flex-direction:column;align-items:flex-start;gap:4px">
+        <span class="name"><strong>${esc(c.name)}</strong> <small style="color:#56706c">(${c.fieldCount} 字段)</small></span>
+        <span style="font-size:12px;color:#4a635e;word-break:break-all">${esc((c.fields || []).join(' · ') || '（无实例字段）')}</span>
+      </div>`).join('');
+    }
+    async function load() {
+      metaEl.textContent = '正在解析元数据…';
+      try {
+        data = await api(`/api/games/${game.id}/unity-meta`);
+        if (data.ok && data.backend === 'il2cpp') {
+          metaEl.textContent = `✅ IL2CPP v${data.version} 元数据未加密！共 ${data.totalTypes} 个类、${data.totalFields} 个字段，已自动提取 ${data.classes.length} 个核心游戏类。`;
+        } else if (data.ok && data.backend === 'mono') {
+          metaEl.textContent = `✅ ${data.note}`;
+        } else {
+          metaEl.textContent = `ℹ️ ${data.error || '未读取到元数据。'}`;
+        }
+        kwEl.innerHTML = (data.keywords || []).slice(0, 20).map(k => `<span style="cursor:pointer;background:#eaf1ec;color:#1d4a41;border:1px solid #c9dad1;border-radius:999px;padding:2px 10px;font-size:12px" data-um-kw="${esc(k)}">${esc(k)}</span>`).join('');
+        kwEl.querySelectorAll('[data-um-kw]').forEach(el => {
+          el.onclick = () => { if (searchEl) { searchEl.value = el.dataset.umKw; draw(); } };
+        });
+        draw();
+      } catch (e) { metaEl.textContent = e.message; }
+    }
+    if (searchEl) searchEl.oninput = draw;
+    if (refreshBtn) refreshBtn.onclick = load;
+    load();
+  }
   function setupPlayerPrefs(game) {
     const metaEl = $('#ppMeta'), listEl = $('#ppList'), searchEl = $('#ppSearch');
     const showSysEl = $('#ppShowSys'), refreshBtn = $('#ppRefresh');
@@ -1850,7 +1904,12 @@ RPG · 角色扮演|RPG|RPG|RPG
 
   function renderPanel() {
     if (!settings) return '';
-    if (tab === 'quick') return `<div class="grid">${toggles.map(([key,label,tip])=>`<div class="card switchcard"><div><strong>${label}</strong><p>${tip}</p></div><button class="toggle ${settings[key]?'on':''}" data-toggle="${key}" aria-pressed="${!!settings[key]}" aria-label="切换${label}"></button></div>`).join('')}</div><div class="box rates"><h3>倍率</h3>${rateNames.map(([key,label])=>`<div class="rate"><label for="${key}">${label}</label><input id="${key}" type="range" min="0.1" max="10" step="0.1" value="${Math.min(10,Number(settings[key]))}" data-rate="${key}"><input type="number" min="0.1" max="100" step="0.1" value="${Number(settings[key])}" data-rate-number="${key}" title="可输入 0.1 到 100"><span>×</span></div>`).join('')}</div>`;
+    if (tab === 'quick') {
+      const timeVars = state ? findTimeVars(state.variables) : [];
+      const anyTimeLocked = timeVars.some(v => settings.locks && settings.locks[v.id] !== undefined);
+      const timeCard = `<div class="card switchcard" style="margin-top:12px"><div><strong>⏰ 时间锁定（暂停游戏内时钟）</strong><p>${state ? (timeVars.length ? `已自动识别 ${timeVars.length} 个时间变量（${esc(timeVars.slice(0,3).map(v=>v.name).join(' / '))}）` : '未自动匹配到时间变量，可在「变量 & 开关」搜 時間/time 手动锁定') : '连接游戏后自动识别时间变量'}</p></div><button class="toggle ${anyTimeLocked?'on':''}" data-timelock="1" aria-pressed="${anyTimeLocked}" aria-label="切换时间锁定"></button></div>`;
+      return `<div class="grid">${toggles.map(([key,label,tip])=>`<div class="card switchcard"><div><strong>${label}</strong><p>${tip}</p></div><button class="toggle ${settings[key]?'on':''}" data-toggle="${key}" aria-pressed="${!!settings[key]}" aria-label="切换${label}"></button></div>`).join('')}</div>${timeCard}<div class="box rates"><h3>倍率</h3>${rateNames.map(([key,label])=>`<div class="rate"><label for="${key}">${label}</label><input id="${key}" type="range" min="0.1" max="10" step="0.1" value="${Math.min(10,Number(settings[key]))}" data-rate="${key}"><input type="number" min="0.1" max="100" step="0.1" value="${Number(settings[key])}" data-rate-number="${key}" title="可输入 0.1 到 100"><span>×</span></div>`).join('')}</div>`;
+    }
     if (!state) return '<div class="empty">游戏连接后显示实时数据。</div>';
     if (tab === 'recall') return recallPanel();
     if (tab === 'actors') {
@@ -1869,8 +1928,21 @@ RPG · 角色扮演|RPG|RPG|RPG
       const switches = state.switches.filter(x=>`${x.id} ${x.name}`.toLocaleLowerCase().includes(query)).slice(0,200);
       return `<div class="section"><h2>变量 & 开关搜索器</h2><button data-command="switchAll" data-value="true">全部开关设为 ON</button></div><input class="search" id="search" placeholder="搜索名称或 ID，支持中文 / 日文" value="${esc(search)}"><div class="grid"><div class="box"><h3>变量 (${state.variables.length})</h3><div class="list">${vars.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><div class="actions"><input type="number" step="any" value="${typeof x.value==='number'?x.value:0}" data-var="${x.id}" title="输入数值后按回车"><button data-lock="${x.id}" class="${settings.locks && settings.locks[x.id]!==undefined?'primary':''}">${settings.locks && settings.locks[x.id]!==undefined?'已锁定':'锁定'}</button></div></div>`).join('')||'<p class="muted">没有匹配变量。</p>'}</div></div><div class="box"><h3>开关 (${state.switches.length})</h3><div class="list">${switches.map(x=>`<div class="entry"><span class="name"><small>#${x.id}</small>${esc(x.name)}</span><button data-switch="${x.id}" data-value="${!x.value}" class="${x.value?'primary':''}">${x.value?'ON':'OFF'}</button></div>`).join('')||'<p class="muted">没有匹配开关。</p>'}</div></div></div>`;
     }
-    if (tab === 'maps') return `<div class="box"><h3>地图列表 (${state.maps.length})</h3><div class="list">${state.maps.map(m=>`<div class="entry"><span class="name"><small>#${m.id}</small>${esc(m.name)} ${m.id===state.mapId?'· 当前地图':''}</span></div>`).join('')}</div></div>`;
+    if (tab === 'maps') {
+      const timeVars = findTimeVars(state.variables);
+      const anyTimeLocked = timeVars.some(v => settings.locks && settings.locks[v.id] !== undefined);
+      return `<div class="box">
+        <div class="section"><h3>地图传送 & 时间控制 (${state.maps.length})</h3><button type="button" data-timelock="1" class="${anyTimeLocked?'primary':''}">${anyTimeLocked?'🔓 解除时间锁定':'⏰ 锁定当前时间'}</button></div>
+        <div class="notice">传送前建议先另存进度；若目标点在墙体里，可微调下方落点坐标 X / Y 再点传送。</div>
+        <div class="row" style="margin-bottom:10px"><label style="font-size:13px">落点 X <input id="tpX" type="number" min="0" value="5" style="width:72px"></label><label style="font-size:13px">落点 Y <input id="tpY" type="number" min="0" value="5" style="width:72px"></label></div>
+        <div class="list">${state.maps.map(m=>`<div class="entry"><span class="name"><small>#${m.id}</small>${esc(m.name)} ${m.id===state.mapId?'· 当前地图':''}</span><div class="actions"><button type="button" data-transfer="${m.id}" class="${m.id===state.mapId?'':'primary'}">传送</button></div></div>`).join('')}</div>
+      </div>`;
+    }
     return '';
+  }
+  function findTimeVars(vars) {
+    if (!Array.isArray(vars)) return [];
+    return vars.filter(v => v.name && /時間|時間帯|時刻|時計|曜日|hour|minute|clock|\btime\b/i.test(v.name) && !/プレイ時間|play\s*time|総|累計|total/i.test(v.name));
   }
   async function postAction(action) {
     try {
@@ -1899,6 +1971,7 @@ RPG · 角色扮演|RPG|RPG|RPG
         return;
       }
       await api(`/api/games/${selected}/${action}`,'POST');
+      if(action==='saves'){note('已打开存档位置。');return;}
       if(action==='numbers'){note('正在打开单机数值搜索。');return;}
       if (action==='remove') { selected = ''; home(); }
       if (action==='launch') localStorage.setItem('last-'+selected,Date.now());
@@ -1951,6 +2024,47 @@ RPG · 角色扮演|RPG|RPG|RPG
   $('#content').addEventListener('toggle', e => { if (e.target.id === 'advancedRecall') recall.advanced = e.target.open; }, true);
   $('#content').onclick = async e => {
     const t=e.target.closest('button'); if(!t)return;
+    if(t.dataset.transfer){
+      const mapId=Number(t.dataset.transfer);
+      const x=Math.max(0,Math.floor(Number($('#tpX')?.value??5)));
+      const y=Math.max(0,Math.floor(Number($('#tpY')?.value??5)));
+      command({type:'transfer',mapId,x,y});
+      note(`已发送传送指令 → 地图 #${mapId} (${x}, ${y})，请切回游戏查看！`);
+      return;
+    }
+    if(t.dataset.timelock){
+      if(!state){note('请先启动并连接游戏。',true);return;}
+      const timeVars=findTimeVars(state.variables);
+      if(!timeVars.length){
+        tab='variables';search='時';render();
+        note('未自动识别到时间变量，已为你跳转到「变量 & 开关」并筛选「時」，手动点对应变量「锁定」即可！');
+        return;
+      }
+      settings.locks ||= {};
+      const locked=timeVars.some(v=>settings.locks[v.id]!==undefined);
+      if(locked){
+        for(const v of timeVars)delete settings.locks[v.id];
+        note(`已解除 ${timeVars.length} 个时间变量的锁定。`);
+      }else{
+        for(const v of timeVars)settings.locks[v.id]=Number(v.value)||0;
+        note(`已锁定当前时间（冻结 ${timeVars.slice(0,3).map(v=>v.name).join(' / ')} 等 ${timeVars.length} 项）！`);
+      }
+      await saveSettings();render();
+      return;
+    }
+    if(t.dataset.diagnose){
+      try{
+        const d=await api(`/api/games/${t.dataset.diagnose}/diagnose`);
+        modal('🩺 游戏体检报告（可一键复制发群反馈）',`
+          <div class="notice">${esc(d.recommend)}</div>
+          <pre id="diagText" style="white-space:pre-wrap;word-break:break-all;background:#f9f8f1;border:1px solid #d5ddd6;border-radius:12px;padding:14px;font-size:13px;line-height:1.7;margin:0">${esc(d.reportText)}</pre>
+          <div class="row" style="margin-top:12px"><button type="button" class="primary" id="copyDiagBtn">📋 一键复制体检报告</button><button type="button" id="diagImportBtn">📥 一键导入/替换存档</button></div>
+        `);
+        $('#copyDiagBtn').onclick=()=>copyText(d.reportText,'已复制游戏体检报告！可直接粘贴到反馈群 1124031281。');
+        $('#diagImportBtn').onclick=()=>{$('#modal').close();$('#saveBtn').click();};
+      }catch(err){note(err.message,true);}
+      return;
+    }
     if(t.dataset.guide){openGuide(t.dataset.guide);return;}
     if(t.dataset.pickTrans){
       try{
@@ -2016,7 +2130,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     const sections = {
       quick: {
         title: '🚀 快速上手',
-        html: `<div class="notice"><strong>3 步开始使用绅士魔盒 3.0：</strong><br>
+        html: `<div class="notice"><strong>3 步开始使用绅士魔盒 3.1：</strong><br>
           1. 点右上角 <strong>「＋ 添加游戏」</strong> 选择游戏主程序所在文件夹（或点「扫描本机」自动发现，掌机 ROM 点「＋ 添加掌机 ROM」）。<br>
           2. 在游戏库点击游戏卡片进入对应的专属修改面板（魔盒会自动识别 RPG Maker / 虚幻 / Ren'Py / Unity / WolfRPG / 掌机等引擎）。<br>
           3. 修改前可点左侧 <strong>「存档管理」</strong> 一键备份存档快照，随时秒还原，不怕改坏档！</div>
@@ -2068,7 +2182,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       faq: {
         title: '❓ 常见问题',
         html: `<p style="margin:6px 0;line-height:1.7">
-          • <strong>Q：更新新版会不会丢游戏库？</strong><br>A：不会！3.0 安装器会自动卸载旧版程序并完整保留你的游戏库和设置。<br>
+          • <strong>Q：更新新版会不会丢游戏库？</strong><br>A：不会！3.1 安装器会自动卸载旧版程序并完整保留你的游戏库和设置。<br>
           • <strong>Q：虚幻存档改了进游戏怎么没变？</strong><br>A：改存档前必须先退出游戏再点保存，否则游戏运行中会覆盖回旧数据。<br>
           • <strong>Q：Unity 加密存档怎么解锁全画廊？</strong><br>A：加密存档无法直接拆包，可用「⚡ 内存修改」锁血速通，或导入全回想存档文件覆盖原档。<br>
           • <strong>Q：遇到适配问题或想反馈新游戏？</strong><br>A：欢迎加官方交流反馈 QQ 群：<strong>1124031281</strong>（点击左下角作者卡片即可一键复制群号），或在左侧「问题反馈」提交！</p>`
@@ -2079,7 +2193,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       const tabsHtml = Object.entries(sections).map(([id, s]) =>
         `<button type="button" data-gtab="${id}" class="${id===k?'primary':''}" style="padding:6px 12px;font-size:13px">${s.title}</button>`
       ).join('');
-      $('#modalTitle').textContent = '📖 绅士魔盒 3.0 · 全引擎使用教程';
+      $('#modalTitle').textContent = '📖 绅士魔盒 3.1 · 全引擎使用教程';
       $('#bodyBox').innerHTML = `<div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:6px">${tabsHtml}</div>
         <div style="background:#f9f8f1;border:1px solid #d5ddd6;border-radius:12px;padding:14px 16px;font-size:14px;color:#223833">${sections[k].html}</div>`;
       $('#mailBox').hidden = true;

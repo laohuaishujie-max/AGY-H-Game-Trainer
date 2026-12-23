@@ -131,7 +131,7 @@ const rmvx = require('../rmvx.js');
     // Test Feature 2: Update check endpoint responds cleanly
     r = await call('/api/update-check');
     assert.equal(r.status, 200);
-    assert.equal(r.data.currentVersion, '3.0.0');
+    assert.equal(r.data.currentVersion, '3.1.0');
 
     // Test Feature 4: PSP & GBA cheats + sync
     r = await call('/api/games', 'POST', { path: pspIso });

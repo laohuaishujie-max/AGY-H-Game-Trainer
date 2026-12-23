@@ -14,7 +14,8 @@ const unreal = require('./unreal');
 const rmvx = require('./rmvx');
 const snapshots = require('./snapshots');
 const emu = require('./emu');
-const APP_VERSION = '3.0.0';
+const unitymeta = require('./unitymeta');
+const APP_VERSION = '3.1.0';
 const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '掌机', '其他']);
 function inferGenre(game) {
   if (game.genre && GENRES.has(game.genre)) return game.genre;
@@ -947,6 +948,10 @@ async function handler(req, res) {
         writeJson(GAMES_FILE, games);
         return send(res, 200, { game: publicGame(game) });
       }
+      if (action === 'unity-meta') {
+        if (req.method !== 'GET') return send(res, 405, { error: '方法不允许。' });
+        return send(res, 200, unitymeta.inspectUnityGame(game.dir));
+      }
       if (action === 'playerprefs') {
         if (req.method === 'GET') return send(res, 200, await playerprefs.listPlayerPrefs(game.dir));
         if (req.method === 'POST') {
@@ -956,9 +961,94 @@ async function handler(req, res) {
         }
         return send(res, 405, { error: '方法不允许。' });
       }
+      if (action === 'diagnose') {
+        if (req.method !== 'GET') return send(res, 405, { error: '方法不允许。' });
+        const helpers = { unreal, renpy, saves };
+        const root = (game.launchOnly || ['RenPy', 'Unreal', 'VXAce', 'VX', 'XP'].includes(game.engine)) ? game.dir : gameFiles(game.dir).root;
+        let engineDetail = game.engine;
+        let exeName = '';
+        let saveInfo = '未检测到存档目录';
+        let recommend = '可使用「通用内存修改（自动附加）」进行数值修改。';
+        const src = snapshots.resolveSaveSource(game, helpers);
+        if (game.engine === 'Unity') {
+          const isIl2cpp = fs.existsSync(path.join(root, 'GameAssembly.dll'));
+          const uInfo = saves.unity(root);
+          exeName = uInfo?.exe || '';
+          const arch = fs.existsSync(path.join(root, 'UnityCrashHandler64.exe')) ? '64位' : (fs.existsSync(path.join(root, 'UnityCrashHandler32.exe')) ? '32位' : '未知位数');
+          const meta = unitymeta.inspectUnityGame(root);
+          const metaStatus = meta.backend === 'il2cpp'
+            ? (meta.ok ? `IL2CPP 元数据未加密 v${meta.version}（已解析 ${meta.totalTypes} 类 / 核心 ${meta.classes.length} 类）` : `IL2CPP 元数据${meta.encrypted ? '已加密' : '不可读'}`)
+            : (meta.backend === 'mono' ? 'Mono (Assembly-CSharp.dll 未混淆)' : '未知后端');
+          engineDetail = `Unity ${isIl2cpp ? 'IL2CPP' : 'Mono'} (${arch}) · ${metaStatus}`;
+          recommend = isIl2cpp
+            ? '建议使用「⚡ 内存修改（自动附加）」+「🔍 展开附近属性」；若有全回想存档可在「存档管理 → 导入外部存档」一键替换。'
+            : '建议先尝试「Unity 注册表修改」与存档检测，或使用「⚡ 内存修改（自动附加）」。';
+        } else if (game.engine === 'Unreal') {
+          const ueInfo = unreal.detect(root);
+          exeName = ueInfo ? path.basename(ueInfo.shippingExe) : '';
+          const ueList = unreal.listSaves(root);
+          const first = ueList.files[0];
+          engineDetail = `Unreal Engine${first?.format ? ` (${first.format})` : ''}`;
+          recommend = first?.readable
+            ? '关闭游戏后可直接在面板使用「虚幻存档可视化修改（智能精选）」，运行中也可直连 Shipping 进程使用内存修改。'
+            : '存档暂未识别出明文属性（可能为加密或特殊结构），建议使用「启动并搜索数值（直连 Shipping 进程）」。';
+        } else if (game.engine === 'MV' || game.engine === 'MZ') {
+          exeName = gameExecutable(root);
+          recommend = '点击「挂载桥接」后启动游戏即可实时修改（检测到翻译 JSON 时还会免开 MTool 自动汉化）。';
+        } else if (game.engine === 'RenPy') {
+          exeName = renpy.detect(root)?.exe || '';
+          recommend = '点击「挂载修改脚本」后启动游戏，按 F8 / Shift+G 打开浮窗。';
+        } else if (['VXAce', 'VX', 'XP'].includes(game.engine)) {
+          exeName = gameExecutable(root);
+          recommend = '退出游戏后直接使用面板离线修改 Ruby Marshal 存档，或使用通用内存修改器。';
+        } else if (['NDS', 'PSP', 'GBA'].includes(game.engine)) {
+          exeName = path.basename(game.romPath || game.dir);
+          recommend = '在面板勾选金手指并点击「同步金手指到模拟器」，再启动模拟器开启即可。';
+        } else {
+          try { exeName = gameExecutable(root); } catch {}
+          recommend = '可使用「🌐 通过 MTool 启动」与「⚡ 内存修改（自动附加）」。';
+        }
+        let saveCount = 0;
+        let saveSample = '';
+        if (src.dir && fs.existsSync(src.dir)) {
+          try {
+            const list = fs.readdirSync(src.dir, { withFileTypes: true }).filter(e => e.isFile() && src.filter(e.name));
+            saveCount = list.length;
+            saveSample = list.slice(0, 5).map(e => e.name).join(', ');
+            saveInfo = `${src.dir}（共 ${saveCount} 个文件${saveSample ? '：' + saveSample : ''}）`;
+          } catch { saveInfo = src.dir; }
+        }
+        const transFile = findTranslationFile(game);
+        let transInfo = '未检测到';
+        if (transFile && fs.existsSync(transFile)) {
+          const mb = (fs.statSync(transFile).size / 1024 / 1024).toFixed(1);
+          transInfo = `${path.basename(transFile)}（${mb} MB）`;
+        }
+        const lines = [
+          `【AGY Box ${APP_VERSION} 游戏体检报告】`,
+          `游戏名称：${game.name}`,
+          `引擎识别：${engineDetail}`,
+          `主程序/ROM：${exeName || '未知'}`,
+          `游戏目录：${game.dir}`,
+          `存档目录：${saveInfo}`,
+          `翻译文件：${transInfo}`,
+          `推荐方案：${recommend}`
+        ];
+        return send(res, 200, {
+          ok: true,
+          version: APP_VERSION,
+          engine: engineDetail,
+          exe: exeName,
+          saveDir: src.dir || '',
+          saveCount,
+          transFile: transFile || '',
+          recommend,
+          reportText: lines.join('\n')
+        });
+      }
       if (action === 'snapshots') {
         const sub = parts[4] || '';
-        const helpers = { unreal, renpy };
+        const helpers = { unreal, renpy, saves };
         if (req.method === 'GET' && !sub) return send(res, 200, snapshots.listSnapshots(DATA, game, helpers));
         if (req.method !== 'POST') return send(res, 405, { error: '方法不允许。' });
         if (!sub) return send(res, 200, snapshots.createSnapshot(DATA, game, helpers, await bodyJson(req)));
@@ -969,6 +1059,10 @@ async function handler(req, res) {
         if (sub === 'delete') {
           const { snapshotId } = await bodyJson(req);
           return send(res, 200, snapshots.deleteSnapshot(DATA, game.id, snapshotId));
+        }
+        if (sub === 'import') {
+          const { sourcePath } = await bodyJson(req);
+          return send(res, 200, snapshots.importSaveFiles(DATA, game, helpers, sourcePath));
         }
         return send(res, 404, { error: '接口不存在。' });
       }
@@ -1187,7 +1281,7 @@ async function handler(req, res) {
         return send(res, 200, { queued: changes.length });
       }
       if (action === 'saves') {
-        const src = snapshots.resolveSaveSource(game, { unreal, renpy });
+        const src = snapshots.resolveSaveSource(game, { unreal, renpy, saves });
         const dir = src.dir || game.dir;
         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw Error('未找到默认 save 文件夹，请先在游戏中存档或检查自定义存档路径。');
         execFile(path.join(process.env.SystemRoot,'explorer.exe'),[dir]);
@@ -1227,7 +1321,7 @@ async function handler(req, res) {
       }
       if (action === 'command') {
         const command = await bodyJson(req);
-        if (!command || typeof command !== 'object' || !['gold','heal','actor','item','variable','switch','switchAll'].includes(command.type)) throw new Error('未知修改命令。');
+        if (!command || typeof command !== 'object' || !['gold','heal','actor','item','variable','switch','switchAll','transfer'].includes(command.type)) throw new Error('未知修改命令。');
         if (!publicGame(game).connected) throw new Error('游戏尚未连接；请先启动已挂载桥接的游戏。');
         enqueue(game.id, command);
         return send(res, 200, { ok: true });

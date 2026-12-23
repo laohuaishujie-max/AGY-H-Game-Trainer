@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 enum ValueKind {
@@ -383,6 +384,13 @@ sealed class GameNumbers {
         lock (lockSync) return new List<LockedEntry>(locks);
     }
 
+    public void ReplaceHits(List<HitItem> items) {
+        snapshot.Clear();
+        hasSnapshot = false;
+        hits = items ?? new List<HitItem>();
+        narrowed = hits.Count > 0;
+    }
+
     public void TickLocks() {
         if (game.HasExited) return;
         List<LockedEntry> copy;
@@ -422,6 +430,11 @@ sealed class NumberWindow : Form {
     readonly Button lockAllBtn = ButtonFor("全部锁定");
     readonly Button nearbyBtn = ButtonFor("🔍 展开附近属性");
     readonly Button clearLockBtn = ButtonFor("清空锁定");
+    readonly Button saveSchemeBtn = SmallBtn("💾 保存方案");
+    readonly Button loadSchemeBtn = SmallBtn("📂 加载方案");
+    readonly Button wizMoneyBtn = ButtonFor("💰 改金币/道具");
+    readonly Button wizHpBtn = ButtonFor("❤️ 锁血/锁体力");
+    readonly Button wizNearbyBtn = ButtonFor("🔍 搜1个改整排");
     readonly Button preset999Btn = SmallBtn("999");
     readonly Button preset9999Btn = SmallBtn("9999");
     readonly Button presetMaxBtn = SmallBtn("999999");
@@ -489,12 +502,18 @@ sealed class NumberWindow : Form {
             AutoSize = true, MaximumSize = new Size(560, 0),
             Text = "默认「自动识别」同时搜索整数和小数，无需区分类型：输入当前数字点「首次精确搜索」→ 回游戏花钱/掉血 → 输入新数字点「再次精确筛选」→ 剩少量项后直接点「全部修改」或「全部锁定」即可！"
         });
+        panel.Controls.Add(new Label {
+            AutoSize = true, MaximumSize = new Size(560, 0),
+            Text = "新手直接点下方 3 个快捷向导按钮即可，不用自己选数据类型："
+        });
+        panel.Controls.Add(Row(wizMoneyBtn, wizHpBtn, wizNearbyBtn));
         panel.Controls.Add(Row(new Label { Text = "搜索模式", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, typeBox, fuzzyCheck, topMostCheck, helpBtn));
         panel.Controls.Add(Row(new Label { Text = "当前数值", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, current, firstBtn, unknownBtn));
         panel.Controls.Add(Row(nextExactBtn, incBtn, decBtn, sameBtn));
         panel.Controls.Add(list);
         panel.Controls.Add(Row(new Label { Text = "目标数值", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, target, preset999Btn, preset9999Btn, presetMaxBtn));
         panel.Controls.Add(Row(applyBtn, lockBtn, applyAllBtn, lockAllBtn, nearbyBtn, clearLockBtn));
+        panel.Controls.Add(Row(saveSchemeBtn, loadSchemeBtn));
         panel.Controls.Add(status);
         Controls.Add(panel);
 
@@ -535,6 +554,28 @@ sealed class NumberWindow : Form {
         applyAllBtn.Click += delegate { ApplyAllTargets(false); };
         lockAllBtn.Click += delegate { ApplyAllTargets(true); };
         nearbyBtn.Click += delegate { OpenNearbyWindow(); };
+        saveSchemeBtn.Click += delegate { SaveScheme(); };
+        loadSchemeBtn.Click += delegate { LoadScheme(); };
+        wizMoneyBtn.Click += delegate {
+            typeBox.SelectedIndex = 0; // Auto
+            target.Text = "999999";
+            current.Focus();
+            status.Text = "【改金币/道具 3步走】第1步：在「当前数值」输入现在的钱/数量 → 点「首次精确搜索」；第2步：回游戏花点钱再输新数点「再次精确筛选」；第3步：点「全部修改」一键变 999999！";
+        };
+        wizHpBtn.Click += delegate {
+            typeBox.SelectedIndex = 0; // Auto
+            status.Text = "【锁血/锁体力 3步走】正在记录初始状态，请回游戏掉一次血后点「变小 ↓」，再回血点「变大 ↑」，剩少量项点「全部锁定」即可锁血！";
+            var _ = RunScan(CompareOp.Unknown, false);
+        };
+        wizNearbyBtn.Click += delegate {
+            typeBox.SelectedIndex = 0; // Auto
+            if (!numbers.HasSnapshot && numbers.Hits.Count > 0) {
+                OpenNearbyWindow();
+            } else {
+                current.Focus();
+                status.Text = "【搜1个改整排】先搜出任意 1 个数值（如血量或金币），再点本按钮就会自动展开主角前后 ±128 字节全部属性，游戏中动作时变动项自动标黄！";
+            }
+        };
         clearLockBtn.Click += delegate {
             foreach (var l in numbers.GetLocks()) numbers.RemoveLock(l.Address);
             RefreshList();
@@ -703,6 +744,80 @@ sealed class NumberWindow : Form {
         var win = new NearbyWindow(game, numbers, hit.Address, hit.Kind, TopMost);
         win.Show(this);
         status.Text = "已展开第 #" + (idx + 1) + " 项前后 ±128 字节的附近属性！回到游戏动作/消费即可看到变动项自动高亮。";
+    }
+
+    sealed class SchemeItem {
+        public string Label { get; set; }
+        public long Address { get; set; }
+        public int Kind { get; set; }
+        public double Value { get; set; }
+        public bool Locked { get; set; }
+    }
+
+    sealed class SchemeFile {
+        public string App { get; set; }
+        public string Process { get; set; }
+        public string SavedAt { get; set; }
+        public List<SchemeItem> Items { get; set; }
+    }
+
+    void SaveScheme() {
+        var locks = numbers.GetLocks();
+        var items = new List<SchemeItem>();
+        var added = new HashSet<long>();
+        foreach (var l in locks) {
+            items.Add(new SchemeItem { Label = l.Label ?? "锁定项", Address = l.Address, Kind = (int)l.Kind, Value = l.Value, Locked = true });
+            added.Add(l.Address);
+        }
+        if (!numbers.HasSnapshot && numbers.Hits.Count <= 50) {
+            for (int i = 0; i < numbers.Hits.Count; i++) {
+                var h = numbers.Hits[i];
+                if (added.Contains(h.Address)) continue;
+                items.Add(new SchemeItem { Label = "#" + (i + 1), Address = h.Address, Kind = (int)h.Kind, Value = h.LastValue, Locked = false });
+            }
+        }
+        if (items.Count == 0) {
+            status.Text = "请先筛选出少量结果或添加锁定项，再保存方案。";
+            return;
+        }
+        using (var dlg = new SaveFileDialog { Filter = "AGY 内存方案 (*.agymem.json)|*.agymem.json", FileName = game.ProcessName + ".agymem.json" }) {
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            try {
+                var payload = new SchemeFile { App = "AGYBox-3.1", Process = game.ProcessName, SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Items = items };
+                File.WriteAllText(dlg.FileName, new JavaScriptSerializer().Serialize(payload), Encoding.UTF8);
+                status.Text = "已保存 " + items.Count + " 项修改方案：" + Path.GetFileName(dlg.FileName);
+            } catch (Exception e) { status.Text = "保存方案失败：" + e.Message; }
+        }
+    }
+
+    void LoadScheme() {
+        using (var dlg = new OpenFileDialog { Filter = "AGY 内存方案 (*.agymem.json;*.json)|*.agymem.json;*.json" }) {
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            try {
+                var data = new JavaScriptSerializer().Deserialize<SchemeFile>(File.ReadAllText(dlg.FileName, Encoding.UTF8));
+                if (data == null || data.Items == null || data.Items.Count == 0) {
+                    status.Text = "方案文件为空或格式不正确。";
+                    return;
+                }
+                var loaded = new List<HitItem>();
+                int lockCount = 0;
+                foreach (var it in data.Items) {
+                    var k = (ValueKind)it.Kind;
+                    double live;
+                    if (!numbers.TryReadValue(it.Address, k, out live)) continue;
+                    loaded.Add(new HitItem { Address = it.Address, Kind = k, LastValue = live });
+                    if (it.Locked) {
+                        try { numbers.SetLock(it.Address, k, it.Value, it.Label ?? "方案项"); lockCount++; } catch { }
+                    }
+                }
+                numbers.ReplaceHits(loaded);
+                RefreshList();
+                UpdateButtons();
+                status.Text = loaded.Count > 0
+                    ? "已加载 " + loaded.Count + " 项有效地址（自动恢复锁定 " + lockCount + " 项）！"
+                    : "方案中的地址在当前进程中不可读（重启游戏后动态地址可能已改变，请重新搜索）。";
+            } catch (Exception e) { status.Text = "加载方案失败：" + e.Message; }
+        }
     }
 
     static string ShortHash(string text) {

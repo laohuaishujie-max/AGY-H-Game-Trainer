@@ -171,4 +171,4 @@ function update(game,input) {
   if(!fs.readFileSync(full).equals(next))throw Error('无法确认写入，请检查备份。');
   return {backup,revision:hash(next)};
 }
-module.exports={unity,inspect,update};
+module.exports={unity,locations,inspect,update};

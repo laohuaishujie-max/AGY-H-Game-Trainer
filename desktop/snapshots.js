@@ -18,6 +18,18 @@ function resolveSaveSource(game, helpers) {
     const dirs = helpers.unreal.findSaveDirs(dir);
     return { dir: dirs[0] || null, filter: n => /\.sav$/i.test(n) };
   }
+  if (game.engine === 'Unity' && helpers.saves?.locations) {
+    const loc = helpers.saves.locations(game);
+    const dirs = [...loc.dirs];
+    // Prefer subdirectories containing actual save files (e.g. SteamID folder under LocalLow)
+    const withFiles = dirs.filter(d => {
+      try {
+        return fs.readdirSync(d, { withFileTypes: true }).some(e => e.isFile() && /\.(sav|dofsav|save|dat|json|es3|gd)$/i.test(e.name));
+      } catch { return false; }
+    });
+    const best = withFiles[0] || dirs.find(d => /LocalLow/i.test(d)) || dirs[0] || null;
+    return { dir: best, filter: n => !/\.(bak|tmp|log)$/i.test(n) };
+  }
   if (game.engine === 'RenPy') {
     const d = helpers.renpy.findSavesDir(dir);
     return { dir: fs.lstatSync(d, { throwIfNoEntry: false })?.isDirectory() ? d : null, filter: n => /\.(save|lt)$/i.test(n) || n === 'persistent' };
@@ -142,6 +154,61 @@ function deleteSnapshot(dataDir, gameId, snapshotId) {
   return { ok: true };
 }
 
+function collectImportFiles(sourcePath) {
+  const full = path.resolve(String(sourcePath || '').trim());
+  const st = fs.lstatSync(full, { throwIfNoEntry: false });
+  if (!st) throw new Error('选择的存档文件或文件夹不存在。');
+  if (st.isFile()) return [{ src: full, name: path.basename(full), size: st.size }];
+  if (!st.isDirectory()) throw new Error('请选择有效的存档文件或文件夹。');
+
+  const skipRe = /\.(txt|md|url|jpg|jpeg|png|webp|zip|rar|7z|exe|dll|bat)$/i;
+  let dir = full;
+  let entries = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && !skipRe.test(e.name));
+  // Unwrap single nested folder (common in extracted full-CG save packs)
+  if (!entries.length) {
+    const subDirs = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory() && !e.name.startsWith('.'));
+    if (subDirs.length === 1) {
+      dir = path.join(dir, subDirs[0].name);
+      entries = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile() && !skipRe.test(e.name));
+    }
+  }
+  if (!entries.length) throw new Error('所选文件夹中没有找到可导入的存档文件。');
+  if (entries.length > MAX_FILES) throw new Error(`待导入文件过多（超过 ${MAX_FILES} 个），请确认选择的是存档目录。`);
+  return entries.map(e => {
+    const p = path.join(dir, e.name);
+    return { src: p, name: e.name, size: fs.lstatSync(p).size };
+  });
+}
+
+function importSaveFiles(dataDir, game, helpers, sourcePath) {
+  const source = resolveSaveSource(game, helpers);
+  if (!source.dir) {
+    throw new Error('未能自动定位该游戏的存档目录。请先启动游戏并手动保存一次进度，再重试导入。');
+  }
+  const files = collectImportFiles(sourcePath);
+  const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+  if (totalBytes > MAX_SNAPSHOT_BYTES) throw new Error('待导入存档总大小超过 64 MB 上限。');
+
+  fs.mkdirSync(source.dir, { recursive: true });
+  let autoBackup = null;
+  try {
+    autoBackup = createSnapshot(dataDir, game, helpers, {
+      name: '导入外部存档前自动备份',
+      note: `导入 ${files.length} 个文件前自动创建`
+    });
+  } catch {}
+
+  const imported = [];
+  for (const f of files) {
+    const dst = path.join(source.dir, f.name);
+    const tmp = `${dst}.${process.pid}.tmp`;
+    fs.copyFileSync(f.src, tmp);
+    fs.renameSync(tmp, dst);
+    imported.push(f.name);
+  }
+  return { ok: true, targetDir: source.dir, importedCount: imported.length, files: imported, autoBackup };
+}
+
 function purgeGameSnapshots(dataDir, gameId) {
   const root = snapRoot(dataDir, gameId);
   if (fs.existsSync(root)) fs.rmSync(root, { recursive: true, force: true });
@@ -153,5 +220,6 @@ module.exports = {
   createSnapshot,
   restoreSnapshot,
   deleteSnapshot,
+  importSaveFiles,
   purgeGameSnapshots
 };

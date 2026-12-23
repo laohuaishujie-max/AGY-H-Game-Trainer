@@ -185,6 +185,16 @@
       case 'switchAll':
         for (var i = 1; i < $dataSystem.switches.length; i++) $gameSwitches.setValue(i, !!command.value);
         break;
+      case 'transfer':
+        if ($gamePlayer && typeof $gamePlayer.reserveTransfer === 'function' && Number(command.mapId) > 0) {
+          var tx = isFinite(Number(command.x)) ? Math.max(0, Math.floor(Number(command.x))) : 1;
+          var ty = isFinite(Number(command.y)) ? Math.max(0, Math.floor(Number(command.y))) : 1;
+          $gamePlayer.reserveTransfer(Math.floor(Number(command.mapId)), tx, ty, 0, 0);
+          if (typeof SceneManager !== 'undefined' && typeof Scene_Map !== 'undefined' && !(SceneManager._scene instanceof Scene_Map)) {
+            SceneManager.goto(Scene_Map);
+          }
+        }
+        break;
     }
   }
   function poll() {
