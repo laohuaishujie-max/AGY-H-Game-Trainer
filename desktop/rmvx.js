@@ -42,6 +42,40 @@ function detectClassicEngine(root) {
     return { root: full, name: path.basename(full), engine: 'EasyRPG', launchOnly: true };
   }
 
+  // Additional popular indie / VN engines
+  const rootFiles = (() => { try { return fs.readdirSync(full); } catch { return []; } })();
+  const hasExe = rootFiles.some(n => /\.exe$/i.test(n));
+
+  // KrKr / KiriKiri (吉里吉里)
+  if (hasExe && (has('data.xp3') || rootFiles.some(n => /\.xp3$/i.test(n)))) {
+    return { root: full, name: path.basename(full), engine: 'KrKr', launchOnly: true };
+  }
+
+  // TyranoScript / TyranoBuilder
+  if (has('tyrano') || has('resources', 'app', 'tyrano')) {
+    return { root: full, name: path.basename(full), engine: 'Tyrano', launchOnly: true };
+  }
+
+  // Godot
+  if (hasExe && rootFiles.some(n => /\.pck$/i.test(n))) {
+    return { root: full, name: path.basename(full), engine: 'Godot', launchOnly: true };
+  }
+
+  // GameMaker
+  if (hasExe && has('data.win')) {
+    return { root: full, name: path.basename(full), engine: 'GameMaker', launchOnly: true };
+  }
+
+  // RPG Developer Bakin
+  if (hasExe && rootFiles.some(n => /\.rbpak$/i.test(n))) {
+    return { root: full, name: path.basename(full), engine: 'Bakin', launchOnly: true };
+  }
+
+  // Electron (app.asar / resources/app)
+  if (hasExe && (has('resources', 'app.asar') || has('LICENSE.electron.txt') || (has('resources', 'app', 'package.json') && has('resources.pak')))) {
+    return { root: full, name: path.basename(full), engine: 'Electron', launchOnly: true };
+  }
+
   return null;
 }
 

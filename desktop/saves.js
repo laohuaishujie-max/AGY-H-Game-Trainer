@@ -58,10 +58,16 @@ function yokai(bytes, slot) {
 }
 
 function unity(root) {
-  if (!fs.existsSync(path.join(root,'UnityPlayer.dll'))) return;
   const names=fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isFile() && /\.exe$/i.test(e.name)
     && fs.statSync(path.join(root,path.parse(e.name).name+'_Data'),{throwIfNoEntry:false})?.isDirectory());
   if (names.length!==1) return;
+  const dataDir = path.join(root, path.parse(names[0].name).name + '_Data');
+  const hasPlayerDll = fs.existsSync(path.join(root, 'UnityPlayer.dll'));
+  const hasUnityData = fs.existsSync(path.join(dataDir, 'globalgamemanagers'))
+    || fs.existsSync(path.join(dataDir, 'Managed', 'Assembly-CSharp.dll'))
+    || fs.existsSync(path.join(dataDir, 'Managed', 'UnityEngine.dll'))
+    || fs.existsSync(path.join(dataDir, 'Mono'));
+  if (!hasPlayerDll && !hasUnityData) return;
   return {root,name:path.basename(root),exe:names[0].name,engine:'Unity',launchOnly:true};
 }
 function folder(root,...parts) {

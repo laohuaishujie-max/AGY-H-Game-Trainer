@@ -15,17 +15,17 @@ const rmvx = require('./rmvx');
 const snapshots = require('./snapshots');
 const emu = require('./emu');
 const unitymeta = require('./unitymeta');
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.2.0';
 const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '掌机', '其他']);
 function inferGenre(game) {
   if (game.genre && GENRES.has(game.genre)) return game.genre;
   if (game.engine === 'NDS') return 'NDS';
   if (game.engine === 'PSP' || game.engine === 'GBA') return '掌机';
-  if (['MV', 'MZ', 'VXAce', 'VX', 'XP', 'WolfRPG', 'EasyRPG'].includes(game.engine)) return 'RPG';
+  if (['MV', 'MZ', 'VXAce', 'VX', 'XP', 'WolfRPG', 'EasyRPG', 'Bakin'].includes(game.engine)) return 'RPG';
   if (game.engine === 'SRPGStudio') return 'SLG';
   const name = String(game.name || '');
   if (/SLG|策略|三国|曹操|战棋|领主|经营/i.test(name)) return 'SLG';
-  if (game.engine === 'RenPy') return 'ADV';
+  if (['RenPy', 'KrKr', 'Tyrano'].includes(game.engine)) return 'ADV';
   if (/ACT|动作|无双|格斗|射击|横版/i.test(name)) return 'ACT';
   if (/ADV|AVG|视觉小说|恋爱|Gal/i.test(name)) return 'ADV';
   return 'RPG';
@@ -701,27 +701,35 @@ async function handler(req, res) {
       return send(res,200,{found});
     }
     if (req.method === 'GET' && url.pathname === '/api/update-check') {
+      const baiduUrl = 'https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777';
+      const baiduCode = '7777';
+      const fallbackRelease = 'https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases';
       try {
         const resUp = await fetch('https://api.github.com/repos/laohuaishujie-max/AGY-H-Game-Trainer/releases/latest', {
           headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'AGY-Box/' + APP_VERSION },
           signal: AbortSignal.timeout(5000)
         });
-        if (!resUp.ok) return send(res, 200, { currentVersion: APP_VERSION, hasUpdate: false, checked: false });
+        if (!resUp.ok) return send(res, 200, { currentVersion: APP_VERSION, hasUpdate: false, checked: false, baiduUrl, baiduCode });
         const rel = await resUp.json();
         const latest = String(rel.tag_name || '').replace(/^v/i, '');
         const setupAsset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
+        const downloadUrl = setupAsset?.browser_download_url || rel.html_url || fallbackRelease;
+        const mirrorUrl = setupAsset?.browser_download_url ? ('https://ghfast.top/' + setupAsset.browser_download_url) : '';
         return send(res, 200, {
           checked: true,
           currentVersion: APP_VERSION,
           latestVersion: latest,
           hasUpdate: compareSemver(latest, APP_VERSION) > 0,
-          releaseUrl: rel.html_url || 'https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases',
-          downloadUrl: setupAsset?.browser_download_url || rel.html_url || '',
+          releaseUrl: rel.html_url || fallbackRelease,
+          downloadUrl,
+          mirrorUrl,
+          baiduUrl,
+          baiduCode,
           notes: String(rel.body || '').slice(0, 600),
           publishedAt: rel.published_at || ''
         });
       } catch {
-        return send(res, 200, { currentVersion: APP_VERSION, hasUpdate: false, checked: false });
+        return send(res, 200, { currentVersion: APP_VERSION, hasUpdate: false, checked: false, baiduUrl, baiduCode });
       }
     }
     if (req.method === 'GET' && url.pathname === '/api/games') return send(res, 200, { games: games.map(publicGame) });

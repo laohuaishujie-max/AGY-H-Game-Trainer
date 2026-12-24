@@ -189,6 +189,9 @@
         if ($gamePlayer && typeof $gamePlayer.reserveTransfer === 'function' && Number(command.mapId) > 0) {
           var tx = isFinite(Number(command.x)) ? Math.max(0, Math.floor(Number(command.x))) : 1;
           var ty = isFinite(Number(command.y)) ? Math.max(0, Math.floor(Number(command.y))) : 1;
+          if ($gameMap && $gameMap._interpreter && $gameMap._interpreter.clear) $gameMap._interpreter.clear();
+          if ($gameTemp && $gameTemp.clearDestination) $gameTemp.clearDestination();
+          if ($gameMessage && $gameMessage.clear) $gameMessage.clear();
           $gamePlayer.reserveTransfer(Math.floor(Number(command.mapId)), tx, ty, 0, 0);
           if (typeof SceneManager !== 'undefined' && typeof Scene_Map !== 'undefined' && !(SceneManager._scene instanceof Scene_Map)) {
             SceneManager.goto(Scene_Map);
@@ -337,5 +340,65 @@
     Bitmap.prototype.drawText = function (text, x, y, maxWidth, lineHeight, align) {
       return origBmpDrawText.call(this, translateText(text), x, y, maxWidth, lineHeight, align);
     };
+  }
+
+  // In-game quick hotkeys (F1: Invincible, F2: One-Hit, F3: Full Heal, F4: Freeze Time)
+  var agyToastEl = null, agyToastTimer = null;
+  function showAgyToast(msg) {
+    try {
+      if (typeof document === 'undefined' || !document.body) return;
+      if (!agyToastEl) {
+        agyToastEl = document.createElement('div');
+        agyToastEl.style.cssText = 'position:fixed;top:14px;left:14px;z-index:99999;background:rgba(18,52,48,0.92);color:#ffda7b;border:1px solid rgba(255,218,123,0.65);border-radius:10px;padding:7px 14px;font:600 14px "Microsoft YaHei",sans-serif;pointer-events:none;transition:opacity .25s';
+        document.body.appendChild(agyToastEl);
+      }
+      agyToastEl.textContent = 'AGY Box · ' + msg;
+      agyToastEl.style.opacity = '1';
+      clearTimeout(agyToastTimer);
+      agyToastTimer = setTimeout(function () { if (agyToastEl) agyToastEl.style.opacity = '0'; }, 1600);
+    } catch (e) {}
+  }
+  function findBridgeTimeVars() {
+    var out = [], exact = [];
+    if (!$dataSystem || !Array.isArray($dataSystem.variables) || !$gameVariables) return out;
+    var excludeRe = /文字列|消費|経過|制限|待ち|消える|監視|保存|余韻|プレイ|play\s*time|総|累計|total|会話|イベント|イベ|終了|入浴|宝探し|釣り|射的|輪投げ|配膳|問題|next|次|曜日/i;
+    var exactRe = /現在の?.{0,6}(時間帯|時刻|時間[：:\s]*[時分]|時\b|分\b)|^(current[_\s]*)?(time|hour|minute|period)\b/i;
+    for (var i = 1; i < $dataSystem.variables.length; i++) {
+      var name = $dataSystem.variables[i] || '';
+      if (!name || excludeRe.test(name)) continue;
+      var val = $gameVariables.value(i);
+      if (typeof val !== 'number' || !isFinite(val)) continue;
+      if (exactRe.test(name)) exact.push(i);
+      else if (/時間帯|時刻|時計|hour|minute|clock|\btime\b/i.test(name)) out.push(i);
+    }
+    return exact.length ? exact : out;
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('keydown', function (ev) {
+      if (!ready || !$gameParty || !$dataSystem) return;
+      var k = ev.key;
+      if (k === 'F1') {
+        settings.invincible = !settings.invincible;
+        showAgyToast('无敌已' + (settings.invincible ? '开启' : '关闭') + ' (F1)');
+      } else if (k === 'F2') {
+        settings.oneHit = !settings.oneHit;
+        showAgyToast('一击必杀已' + (settings.oneHit ? '开启' : '关闭') + ' (F2)');
+      } else if (k === 'F3') {
+        $gameParty.members().forEach(function (a) { a.setHp(a.mhp); a.setMp(a.mmp); if (a.recoverAll) a.recoverAll(); });
+        showAgyToast('全队已满血满蓝 (F3)');
+      } else if (k === 'F4') {
+        var tvars = findBridgeTimeVars();
+        if (!tvars.length) { showAgyToast('未自动匹配到时间变量 (F4)'); return; }
+        settings.locks = settings.locks || {};
+        var anyLocked = tvars.some(function (id) { return settings.locks[id] !== undefined; });
+        if (anyLocked) {
+          tvars.forEach(function (id) { delete settings.locks[id]; });
+          showAgyToast('已解除时间锁定 (F4)');
+        } else {
+          tvars.forEach(function (id) { settings.locks[id] = Number($gameVariables.value(id)) || 0; });
+          showAgyToast('已锁定当前时间 (F4)');
+        }
+      }
+    });
   }
 })();
