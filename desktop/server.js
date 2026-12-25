@@ -12,10 +12,11 @@ const playerprefs = require('./playerprefs');
 const renpy = require('./renpy');
 const unreal = require('./unreal');
 const rmvx = require('./rmvx');
+const electronSave = require('./electron-save');
 const snapshots = require('./snapshots');
 const emu = require('./emu');
 const unitymeta = require('./unitymeta');
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '掌机', '其他']);
 function inferGenre(game) {
   if (game.genre && GENRES.has(game.genre)) return game.genre;
@@ -57,7 +58,7 @@ if (!Array.isArray(games)) games = [];
 const defaults = {
   allAttack: false, oneHit: false, invincible: false, noclip: false,
   noEncounter: false, fastText: false, fastAnimation: false, shopStep99: false,
-  autoTranslate: true,
+  autoTranslate: true, freezeTime: false,
   moveRate: 1, expRate: 1, goldRate: 1, locks: {}
 };
 
@@ -569,7 +570,7 @@ function bodyJson(req) {
 }
 function validateSettings(input) {
   const current = { ...defaults };
-  for (const key of ['allAttack','oneHit','invincible','noclip','noEncounter','fastText','fastAnimation','shopStep99','autoTranslate']) {
+  for (const key of ['allAttack','oneHit','invincible','noclip','noEncounter','fastText','fastAnimation','shopStep99','autoTranslate','freezeTime']) {
     if (key in input) current[key] = !!input[key];
   }
   for (const key of ['moveRate','expRate','goldRate']) {
@@ -807,7 +808,10 @@ async function handler(req, res) {
     if (req.method === 'POST' && url.pathname === '/api/games') {
       const input = await bodyJson(req);
       if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('请选择游戏目录或 NDS ROM 文件。');
-      const rawPath = path.resolve(input.path.trim());
+      let rawPath = path.resolve(input.path.trim());
+      if (/\.exe$/i.test(rawPath) && fs.lstatSync(rawPath, { throwIfNoEntry: false })?.isFile()) {
+        rawPath = path.dirname(rawPath);
+      }
       if (/\.(iso|cso|gba)$/i.test(rawPath) && fs.lstatSync(rawPath, { throwIfNoEntry: false })?.isFile()) {
         const rom = /\.gba$/i.test(rawPath) ? emu.readGbaRom(rawPath) : emu.readPspRom(rawPath);
         const existing = games.find(g => g.engine === rom.engine && (g.romPath || '').toLowerCase() === rom.romPath.toLowerCase());
@@ -849,12 +853,11 @@ async function handler(req, res) {
         const root = rawPath;
         if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('游戏目录不存在。');
         const exe = saves.unity(root)?.exe || gameExecutable(root);
-        const unity = fs.existsSync(path.join(root, 'UnityPlayer.dll')) &&
-          fs.existsSync(path.join(root, path.basename(exe, path.extname(exe)) + '_Data'));
+        const unity = Boolean(saves.unity(root));
         const classic = !unity ? rmvx.detectClassicEngine(root) : null;
         found = { root, name: path.basename(root), engine: unity ? 'Unity' : (classic?.engine || 'Windows'), launchOnly: true };
       } else {
-        try { found = gameFiles(input.path.trim(), true); }
+        try { found = gameFiles(rawPath, true); }
         catch (error) {
           if (!error.message.startsWith('未找到 RPG Maker')) throw error;
           if (fs.lstatSync(rawPath, { throwIfNoEntry: false })?.isDirectory()) {
@@ -1145,6 +1148,15 @@ async function handler(req, res) {
       }
       if ((game.engine === 'PSP' || game.engine === 'GBA') && !['state','launch','saves','remove'].includes(action))
         throw new Error('掌机游戏请使用金手指面板操作。');
+      if (game.engine === 'Electron' && action === 'electron-save') {
+        if (req.method === 'GET') {
+          const saveId = url.searchParams.get('id');
+          if (saveId) return send(res, 200, electronSave.inspectSave(game.dir, saveId));
+          return send(res, 200, electronSave.listSaves(game.dir));
+        }
+        if (req.method === 'POST') return send(res, 200, electronSave.updateSave(game.dir, await bodyJson(req)));
+        return send(res, 405, { error: '方法不允许。' });
+      }
       if (game.engine === 'Unreal' && action === 'unreal') {
         if (req.method === 'GET') {
           const saveId = url.searchParams.get('id');

@@ -23,9 +23,44 @@
   var settings = {
     allAttack: false, oneHit: false, invincible: false, noclip: false,
     noEncounter: false, fastText: false, fastAnimation: false, shopStep99: false,
-    autoTranslate: true,
+    autoTranslate: true, freezeTime: false,
     moveRate: 1, expRate: 1, goldRate: 1, locks: {}
   };
+  var chronusHooked = false;
+  var frozenChronusMeter = null;
+  function isTimeFrozen() {
+    if (settings.freezeTime) return true;
+    var locks = settings.locks || {};
+    var tvars = findBridgeTimeVars();
+    for (var i = 0; i < tvars.length; i++) {
+      if (locks[tvars[i]] !== undefined) return true;
+    }
+    return false;
+  }
+  function installChronusHook() {
+    if (chronusHooked || typeof Game_Chronus === 'undefined' || !Game_Chronus.prototype) return;
+    chronusHooked = true;
+    if (typeof Game_Chronus.prototype.addTime === 'function') {
+      var origAddTime = Game_Chronus.prototype.addTime;
+      Game_Chronus.prototype.addTime = function (value) {
+        if (isTimeFrozen()) return;
+        return origAddTime.apply(this, arguments);
+      };
+    }
+    if (typeof Game_Chronus.prototype.update === 'function') {
+      var origChronusUpdate = Game_Chronus.prototype.update;
+      Game_Chronus.prototype.update = function () {
+        if (isTimeFrozen()) {
+          if (frozenChronusMeter === null) frozenChronusMeter = this._timeMeter;
+          var ret = origChronusUpdate.apply(this, arguments);
+          this._timeMeter = frozenChronusMeter;
+          return ret;
+        }
+        frozenChronusMeter = null;
+        return origChronusUpdate.apply(this, arguments);
+      };
+    }
+  }
   var transMap = Object.create(null);
   var transCount = 0;
   var transFetched = false;
@@ -143,6 +178,14 @@
     if (!value || typeof value !== 'object') return;
     licensedSettingsReceived = true;
     Object.keys(settings).forEach(function (key) { if (Object.prototype.hasOwnProperty.call(value, key)) settings[key] = value[key]; });
+    installChronusHook();
+    if (!isTimeFrozen()) frozenChronusMeter = null;
+    else if (typeof $gameSystem !== 'undefined' && $gameSystem && typeof $gameSystem.chronus === 'function') {
+      try {
+        var ch = $gameSystem.chronus();
+        if (ch && frozenChronusMeter === null) frozenChronusMeter = ch._timeMeter;
+      } catch (e) {}
+    }
     var locks = settings.locks || {};
     Object.keys(locks).forEach(function (id) {
       if ($gameVariables && isFinite(Number(locks[id]))) $gameVariables.setValue(Number(id), Number(locks[id]));
@@ -387,14 +430,22 @@
         $gameParty.members().forEach(function (a) { a.setHp(a.mhp); a.setMp(a.mmp); if (a.recoverAll) a.recoverAll(); });
         showAgyToast('全队已满血满蓝 (F3)');
       } else if (k === 'F4') {
+        installChronusHook();
         var tvars = findBridgeTimeVars();
-        if (!tvars.length) { showAgyToast('未自动匹配到时间变量 (F4)'); return; }
+        var hasChronus = (typeof Game_Chronus !== 'undefined');
+        if (!tvars.length && !hasChronus) { showAgyToast('未自动匹配到时间变量 (F4)'); return; }
         settings.locks = settings.locks || {};
-        var anyLocked = tvars.some(function (id) { return settings.locks[id] !== undefined; });
+        var anyLocked = !!settings.freezeTime || tvars.some(function (id) { return settings.locks[id] !== undefined; });
         if (anyLocked) {
+          settings.freezeTime = false;
+          frozenChronusMeter = null;
           tvars.forEach(function (id) { delete settings.locks[id]; });
           showAgyToast('已解除时间锁定 (F4)');
         } else {
+          settings.freezeTime = true;
+          if (typeof $gameSystem !== 'undefined' && $gameSystem && typeof $gameSystem.chronus === 'function') {
+            try { var ch = $gameSystem.chronus(); if (ch) frozenChronusMeter = ch._timeMeter; } catch (e) {}
+          }
           tvars.forEach(function (id) { settings.locks[id] = Number($gameVariables.value(id)) || 0; });
           showAgyToast('已锁定当前时间 (F4)');
         }

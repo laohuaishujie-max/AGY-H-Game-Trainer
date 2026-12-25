@@ -17,7 +17,8 @@ enum ValueKind {
     Float = 1,
     Double = 2,
     Int16 = 3,
-    Auto = 4
+    Auto = 4,
+    V8Smi = 5
 }
 
 enum CompareOp {
@@ -45,6 +46,7 @@ sealed class LockedEntry {
 // Local offline single-player memory scanner for the child game process started by this window.
 sealed class GameNumbers {
     readonly Process game;
+    readonly bool isChromium;
     List<HitItem> hits = new List<HitItem>();
     List<SnapshotChunk> snapshot = new List<SnapshotChunk>();
     readonly List<LockedEntry> locks = new List<LockedEntry>();
@@ -68,7 +70,7 @@ sealed class GameNumbers {
     public ValueKind CurrentKind { get { return kind; } }
     public IReadOnlyList<HitItem> Hits { get { return hits; } }
 
-    public GameNumbers(Process child) { game = child; }
+    public GameNumbers(Process child, bool chromium = false) { game = child; isChromium = chromium; }
 
     [StructLayout(LayoutKind.Sequential)]
     struct Region {
@@ -102,6 +104,10 @@ sealed class GameNumbers {
             case ValueKind.Int16: return BitConverter.ToInt16(buf, offset);
             case ValueKind.Float: return BitConverter.ToSingle(buf, offset);
             case ValueKind.Double: return BitConverter.ToDouble(buf, offset);
+            case ValueKind.V8Smi: {
+                int raw = BitConverter.ToInt32(buf, offset);
+                return (raw & 1) == 0 ? (double)(raw >> 1) : double.NaN;
+            }
             default: return BitConverter.ToInt32(buf, offset);
         }
     }
@@ -111,6 +117,9 @@ sealed class GameNumbers {
             case ValueKind.Int16:
                 if (value < short.MinValue || value > short.MaxValue) throw new Exception("16 位整数范围为 -32768 到 32767。");
                 return BitConverter.GetBytes((short)Math.Round(value));
+            case ValueKind.V8Smi:
+                if (value < -1073741824 || value > 1073741823) throw new Exception("V8 整数范围为 -1073741824 到 1073741823。");
+                return BitConverter.GetBytes(((int)Math.Round(value)) << 1);
             case ValueKind.Float:
                 if (double.IsNaN(value) || double.IsInfinity(value)) throw new Exception("请输入有效小数。");
                 return BitConverter.GetBytes((float)value);
@@ -283,7 +292,17 @@ sealed class GameNumbers {
                     scanned += len;
                     if (isAuto) {
                         for (int j = 0; j + 4 <= len; j += 4) {
-                            if (isIntValue && buf[j] == firstByte) {
+                            if (isChromium && isIntValue && targetInt >= -1073741824 && targetInt <= 1073741823) {
+                            int smiRaw = targetInt << 1;
+                            if (buf[j] == (byte)smiRaw) {
+                                int raw = BitConverter.ToInt32(buf, j);
+                                if (raw == smiRaw) {
+                                    if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
+                                    next.Add(new HitItem { Address = pos + j, Kind = ValueKind.V8Smi, LastValue = targetInt });
+                                }
+                            }
+                        }
+                        if (isIntValue && buf[j] == firstByte) {
                                 int iv = BitConverter.ToInt32(buf, j);
                                 if (iv == targetInt) {
                                     if (next.Count >= MaxHits) throw new Exception("匹配过多。请换一个较大的数值重新搜索。");
@@ -417,7 +436,7 @@ sealed class NumberWindow : Form {
     readonly TextBox target = new TextBox { Width = 128, Font = new Font("Microsoft YaHei", 11) };
     readonly CheckBox fuzzyCheck = new CheckBox { Text = "小数取整近似", AutoSize = true, Checked = true };
     readonly CheckBox topMostCheck = new CheckBox { Text = "窗口置顶", AutoSize = true, Checked = false };
-    readonly Button helpBtn = SmallBtn("❓ 使用教程");
+    readonly Button helpBtn = SmallBtn("? 使用教程");
     readonly Button firstBtn = ButtonFor("首次精确搜索");
     readonly Button unknownBtn = ButtonFor("未知初始值");
     readonly Button nextExactBtn = ButtonFor("再次精确筛选");
@@ -428,13 +447,13 @@ sealed class NumberWindow : Form {
     readonly Button lockBtn = ButtonFor("锁定/解锁");
     readonly Button applyAllBtn = ButtonFor("全部修改");
     readonly Button lockAllBtn = ButtonFor("全部锁定");
-    readonly Button nearbyBtn = ButtonFor("🔍 展开附近属性");
+    readonly Button nearbyBtn = ButtonFor("展开附近属性");
     readonly Button clearLockBtn = ButtonFor("清空锁定");
-    readonly Button saveSchemeBtn = SmallBtn("💾 保存方案");
-    readonly Button loadSchemeBtn = SmallBtn("📂 加载方案");
-    readonly Button wizMoneyBtn = ButtonFor("💰 改金币/道具");
-    readonly Button wizHpBtn = ButtonFor("❤️ 锁血/锁体力");
-    readonly Button wizNearbyBtn = ButtonFor("🔍 搜1个改整排");
+    readonly Button saveSchemeBtn = SmallBtn("保存方案");
+    readonly Button loadSchemeBtn = SmallBtn("加载方案");
+    readonly Button wizMoneyBtn = ButtonFor("改金币/道具");
+    readonly Button wizHpBtn = ButtonFor("锁血/锁体力");
+    readonly Button wizNearbyBtn = ButtonFor("搜1个改整排");
     readonly Button preset999Btn = SmallBtn("999");
     readonly Button preset9999Btn = SmallBtn("9999");
     readonly Button presetMaxBtn = SmallBtn("999999");
@@ -462,14 +481,15 @@ sealed class NumberWindow : Form {
             case ValueKind.Float: return "小数";
             case ValueKind.Double: return "双精度";
             case ValueKind.Int16: return "16位";
+            case ValueKind.V8Smi: return "V8整数";
             default: return "整数";
         }
     }
 
-    NumberWindow(Process child, bool attached) {
+    NumberWindow(Process child, bool attached, bool isChromium) {
         game = child;
         attachedMode = attached;
-        numbers = new GameNumbers(child);
+        numbers = new GameNumbers(child, isChromium);
         Text = "绅士魔盒 · 通用单机数值修改器";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
@@ -517,9 +537,14 @@ sealed class NumberWindow : Form {
         panel.Controls.Add(status);
         Controls.Add(panel);
 
+        long memMb = 0;
+        try { memMb = game.WorkingSet64 / (1024 * 1024); } catch { }
+        string procInfo = isChromium
+            ? "（已识别 Electron/NW.js，自动附加主渲染进程 PID " + game.Id + " / " + memMb + " MB，已启用 V8 整数扫描）"
+            : "（PID " + game.Id + " / " + memMb + " MB）";
         status.Text = attached
-            ? "已成功附加到运行中的游戏！直接输入眼前看到的数字（如金币/血量）点击「首次精确搜索」。"
-            : "游戏已启动。直接输入眼前看到的数字点「首次精确搜索」，或无数字血条点「未知初始值」。";
+            ? "已成功附加到运行中的游戏" + procInfo + "！直接输入眼前看到的数字点击「首次精确搜索」。"
+            : "游戏已启动" + procInfo + "。直接输入眼前看到的数字点「首次精确搜索」，或无数字血条点「未知初始值」。";
         topMostCheck.CheckedChanged += delegate { TopMost = topMostCheck.Checked; };
         helpBtn.Click += delegate {
             MessageBox.Show(this,
@@ -827,9 +852,20 @@ sealed class NumberWindow : Form {
         }
     }
 
+    static bool IsChromiumGame(string dir) {
+        try {
+            return File.Exists(Path.Combine(dir, "LICENSE.electron.txt"))
+                || File.Exists(Path.Combine(dir, "chrome_100_percent.pak"))
+                || File.Exists(Path.Combine(dir, "nw.dll"))
+                || File.Exists(Path.Combine(dir, "resources", "app.asar"));
+        } catch { return false; }
+    }
+
     static Process FindRunningGame(string exe, string dir) {
         var names = new List<string> { Path.GetFileNameWithoutExtension(exe) };
         if (File.Exists(Path.Combine(dir, "MTool_Game.exe"))) names.Add("MTool_Game");
+        Process best = null;
+        long bestMem = -1;
         foreach (var name in names) {
             try {
                 var procs = Process.GetProcessesByName(name);
@@ -837,14 +873,21 @@ sealed class NumberWindow : Form {
                     try {
                         if (p.HasExited) { p.Dispose(); continue; }
                         var _ = p.Handle;
-                        return p;
+                        long mem = p.WorkingSet64;
+                        if (mem > bestMem) {
+                            if (best != null) { try { best.Dispose(); } catch { } }
+                            best = p;
+                            bestMem = mem;
+                        } else {
+                            p.Dispose();
+                        }
                     } catch {
                         try { p.Dispose(); } catch { }
                     }
                 }
             } catch { }
         }
-        return null;
+        return best;
     }
 
     [STAThread] static void Main(string[] args) {
@@ -864,6 +907,7 @@ sealed class NumberWindow : Form {
             string exe = Path.GetFullPath(rawExe);
             string dir = Path.GetDirectoryName(exe);
             if (!File.Exists(exe)) return;
+            bool isChromium = IsChromiumGame(dir);
             bool created;
             using (var gate = new Mutex(true, "Local\\AGY-Num-" + ShortHash(exe), out created)) {
                 if (!created) {
@@ -872,7 +916,7 @@ sealed class NumberWindow : Form {
                 var running = FindRunningGame(exe, dir);
                 if (running != null) {
                     using (running) {
-                        Application.Run(new NumberWindow(running, true));
+                        Application.Run(new NumberWindow(running, true, isChromium));
                     }
                     return;
                 }
@@ -881,7 +925,20 @@ sealed class NumberWindow : Form {
                     return;
                 }
                 using (var child = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir })) {
-                    Application.Run(new NumberWindow(child, false));
+                    if (isChromium) {
+                        for (int i = 0; i < 10; i++) {
+                            Thread.Sleep(500);
+                            var best = FindRunningGame(exe, dir);
+                            if (best != null && best.Id != child.Id && best.WorkingSet64 > 120L * 1024 * 1024) {
+                                using (best) {
+                                    Application.Run(new NumberWindow(best, true, true));
+                                }
+                                return;
+                            }
+                            if (best != null) best.Dispose();
+                        }
+                    }
+                    Application.Run(new NumberWindow(child, false, isChromium));
                 }
             }
         } catch (Exception e) { MessageBox.Show(e.Message, "绅士魔盒"); }
@@ -899,13 +956,13 @@ sealed class NearbyWindow : Form {
     readonly CheckBox changedOnly = new CheckBox { Text = "只看变动过的项", AutoSize = true, Checked = false };
     readonly CheckBox topMostCheck = new CheckBox { Text = "窗口置顶", AutoSize = true, Checked = false };
     readonly Button resetBtn = MakeSmall("重置变动标记");
-    readonly Button nearbyHelpBtn = MakeSmall("❓ 怎么用");
+    readonly Button nearbyHelpBtn = MakeSmall("? 怎么用");
     readonly TextBox valBox = new TextBox { Width = 120, Font = new Font("Microsoft YaHei", 10.5f) };
     readonly Button p999 = MakeSmall("999");
     readonly Button p9999 = MakeSmall("9999");
     readonly Button pMax = MakeSmall("999999");
     readonly Button writeBtn = MakeBtn("修改选中");
-    readonly Button lockBtn = MakeBtn("🔒 锁定/解锁");
+    readonly Button lockBtn = MakeBtn("锁定/解锁");
     readonly ListView list = new ListView { View = View.Details, FullRowSelect = true, GridLines = true, Width = 600, Height = 290 };
     readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(600, 0) };
     readonly System.Windows.Forms.Timer pollTimer = new System.Windows.Forms.Timer { Interval = 300 };
@@ -995,7 +1052,7 @@ sealed class NearbyWindow : Form {
 
         var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(16) };
         panel.Controls.Add(new Label {
-            Text = "🔍 主角附近属性探测（自动识别血量 / 蓝量 / 体力 / 攻击 / 防御 / 金币）",
+            Text = "主角附近属性探测（自动识别血量 / 蓝量 / 体力 / 攻击 / 防御 / 金币）",
             AutoSize = true, MaximumSize = new Size(600, 0), Font = new Font(Font.FontFamily, 11.5f, FontStyle.Bold)
         });
         panel.Controls.Add(new Label {
@@ -1091,7 +1148,7 @@ sealed class NearbyWindow : Form {
             string curStr = s.CurrentVal.ToString("G9", CultureInfo.InvariantCulture);
             string initStr = s.InitialVal.ToString("G9", CultureInfo.InvariantCulture);
             bool locked = numbers.IsLocked(s.Address);
-            string note = locked ? "● 已锁定" : (s.Delta == 0 ? "当前基准项" : (s.Changed ? "⚡ 数值已变动！" : "相邻字段"));
+            string note = locked ? "● 已锁定" : (s.Delta == 0 ? "当前基准项" : (s.Changed ? "★ 数值已变动！" : "相邻字段"));
             var item = new ListViewItem(offStr);
             item.SubItems.Add(kStr);
             item.SubItems.Add(curStr);

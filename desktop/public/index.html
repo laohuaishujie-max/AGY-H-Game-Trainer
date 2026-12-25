@@ -189,12 +189,19 @@ html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
 <button id="feedbackBtn"><i>&#xE8BD;</i>问题反馈</button>
 <button id="supportBtn"><i>&#xEB51;</i>赞助作者</button>
 <button id="settingsBtn"><i>&#xE71D;</i>软件设置</button></nav>
-<div class="owner" id="ownerCard" style="cursor:pointer;gap:10px;align-items:center" title="点击复制官方 QQ 群号 1124031281"><img src="/avatar.png" alt="" style="flex:0 0 auto"><div style="min-width:0;line-height:1.35"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span>老槐树</span><span style="background:#21534a;color:#ffda7b;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px">v3.2</span></div><small style="display:block;white-space:nowrap;font-size:11px;color:#56706c;margin-top:2px">QQ群：1124031281</small></div></div></aside>
+<div class="owner" id="ownerCard" style="cursor:pointer;gap:10px;align-items:center" title="点击复制官方 QQ 群号 1124031281"><img src="/avatar.png" alt="" style="flex:0 0 auto"><div style="min-width:0;line-height:1.35"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span>老槐树</span><span style="background:#21534a;color:#ffda7b;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px">v3.3</span></div><small style="display:block;white-space:nowrap;font-size:11px;color:#56706c;margin-top:2px">QQ群：1124031281</small></div></div></aside>
 <main class="main"><div id="updateBanner" class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap" hidden><span id="updateText"></span><div class="row"><a id="updateBaidu" href="https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777" style="font-weight:700;color:#b26a00">百度网盘 (7777) ↗</a><a id="updateMirror" href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases" style="font-weight:700;color:#21534a" hidden>国内镜像直链 ↗</a><a id="updateLink" href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases" style="font-weight:700;color:#56706c">GitHub 原链 ↗</a><button type="button" id="updateDismiss" style="padding:4px 10px;font-size:12px">稍后</button></div></div><div class="home"><h1>我的游戏<small id="total"></small></h1><div><button id="guideTop">📖 使用教程</button><button id="scanTop">扫描本机</button><button id="addNds">＋ 添加掌机 ROM</button><button id="addGame" class="primary">＋ 添加游戏</button></div></div>
 <div id="library"><section class="hero" id="hero"></section><div class="listTitle"><h2>全部游戏</h2><select id="order"><option value="recent">按最近游玩排序</option><option value="name">按游戏名称排序</option></select></div><div class="genre-bar" id="genreBar"></div><div class="library" id="games"></div></div>
 <div id="content" hidden></div></main></div>
 <dialog id="modal"><button class="close" onclick="this.parentElement.close()">关闭</button><h2 id="modalTitle"></h2><div class="dialogActions" id="bodyBox"></div><div id="mailBox" hidden></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
+<div id="dropOverlay" style="position:fixed;inset:0;z-index:9999;background:rgba(16,48,49,0.88);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;pointer-events:none">
+  <div style="border:3px dashed #ffda7b;border-radius:24px;padding:42px 58px;text-align:center;color:#fff;background:rgba(24,68,62,0.72)">
+    <div style="font-size:48px;margin-bottom:12px">📥</div>
+    <div style="font-size:24px;font-weight:700;color:#ffda7b;margin-bottom:8px">松开即可添加到绅士魔盒</div>
+    <div style="font-size:14px;color:#d6ebe4">支持直接拖入：游戏文件夹 / 主程序 .exe / 掌机 ROM（.nds / .iso / .cso / .gba）</div>
+  </div>
+</div>
 <template id="authorInfo">
   <footer class="contact"><div class="contact-inner">
     <div class="contact-heading"><strong>作者 · 老槐树</strong>
@@ -604,7 +611,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     <div class="nds-path" id="ndsDbPath">${ndsCfg.cheatDbInfo?.valid?'NDS 金手指库：'+esc(ndsCfg.cheatDbPath)+'（共 '+ndsCfg.cheatDbInfo.gameCount+' 款游戏）':ndsCfg.cheatDbPath?'金手指库无效：'+esc(ndsCfg.cheatDbPath):'尚未导入 usrcheat.dat 金手指数据库'}</div>
     <div class="row"><button id="pickNdsDb" type="button">导入 usrcheat.dat</button><button id="clearNdsDb" type="button">清除</button></div>
     <strong>软件版本与更新 · 交流反馈 QQ 群：1124031281</strong>
-    <div class="row"><button id="checkUpdateNow" type="button" class="primary">立即检查更新 (当前 3.2)</button><button id="openWhatsNewBtn" type="button">🆕 查看更新日志</button><button id="copyQQSettings" type="button">复制 QQ 群号 1124031281</button><a href="https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777">百度网盘分流 (7777) ↗</a><a href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases">GitHub ↗</a></div>
+    <div class="row"><button id="checkUpdateNow" type="button" class="primary">立即检查更新 (当前 3.3)</button><button id="openWhatsNewBtn" type="button">🆕 查看更新日志</button><button id="copyQQSettings" type="button">复制 QQ 群号 1124031281</button><a href="https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777">百度网盘分流 (7777) ↗</a><a href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases">GitHub ↗</a></div>
     <small id="updateStatus" role="status"></small>
     <strong>主页壁纸</strong><div class="preview"></div>
     <div><button id="chooseBg">选择图片</button><button id="restoreBg">恢复默认</button></div>
@@ -723,7 +730,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       <small id="offlineReport" hidden>当前版本未接通在线反馈，请导出邮件草稿并发送给作者。</small>
       <label>游戏名称<input id="reportName" list="titles" maxlength="200" required></label>
       <datalist id="titles">${games.map(g=>'<option value="'+esc(g.name)+'"></option>').join('')}</datalist>
-      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="3.2"></label></div>
+      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="3.3"></label></div>
       <label>问题描述<textarea id="description" rows="3" maxlength="3000" required placeholder="请描述操作步骤和遇到的问题"></textarea></label>
       <input type="file" hidden multiple id="screenFile" accept="image/png,image/jpeg,image/webp">
       <button type="button" id="attach">Ctrl+V 粘贴或多选截图（最多 9 张）</button>
@@ -808,7 +815,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       }
       throw Error('截图合计过大，请移除部分图片或导出邮件草稿。');
     }
-    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'3.2',description:$('#description').value.trim()};}
+    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'3.3',description:$('#description').value.trim()};}
     $('#draft').onclick=()=>{
       if(!form.reportValidity())return;
       const data=report();
@@ -986,10 +993,15 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (g.launchOnly) {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div></div>
-      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="launch-mtool">🌐 通过 MTool 启动</button>${g.canSearch?'<button data-action="numbers" class="primary">⚡ 内存修改（自动附加）</button>':''}<button data-action="saves">📂 打开存档位置</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="memory">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="launch-mtool">🌐 通过 MTool 启动</button>${g.canSearch?'<button data-action="numbers" class="primary">⚡ 内存修改（自动附加）</button>':''}<button data-action="saves">📂 打开存档位置</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="${g.engine==='Electron'?'electron':'memory'}">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
       ${g.transFile?'<div class="notice">🌐 已自动检测到翻译文件 <strong>'+esc(g.transFile)+'</strong>：可在「软件设置」配置 MTool.exe 后点击上方「🌐 通过 MTool 启动」直接带翻译游玩。</div>':''}
       ${g.canSearch?`<section class="box" style="margin-bottom:14px"><div class="section"><h2>傻瓜化单机内存修改器（Unity / ACT / RPG / SLG）</h2><button data-action="numbers" class="primary">启动 / 附加修改器</button></div>
       <p style="margin:0;color:#56706c">支持所有 Windows 单机游戏（含 Unity IL2CPP 加密存档游戏）。如果游戏已经启动（含 MTool 启动），点击按钮会<strong>自动附加到运行中的游戏</strong>！默认「自动识别」同时搜索整数与小数，支持一键 9999/999999、全部修改/全部锁定、无数字血条搜索与窗口置顶。</p></section>`:''}
+      ${g.engine==='Electron'?`<section class="box" style="margin-bottom:14px"><div class="section"><h2>Electron 明文存档修改（save.json）</h2><button id="elRefresh" type="button">重新检测</button></div>
+      <div class="row" style="margin-bottom:10px"><select id="elSlot" style="flex:1"></select><button id="elSaveBtn" class="primary" type="button" disabled>备份并保存修改</button></div>
+      <div id="elStatus" class="nds-path" style="margin-bottom:10px">正在自动查找本机 JSON 存档…</div>
+      <div class="row" style="margin-bottom:10px"><button id="elCoreBtn" class="primary" type="button">★ 智能精选</button><button id="elAllBtn" type="button">全部属性</button><input class="search" id="elSearch" style="flex:1;margin:0" placeholder="搜索字段名（例如 money / hp / xp / affinity）"></div>
+      <div id="elList" class="list" style="max-height:360px;overflow:auto"></div></section>`:''}
       ${g.engine==='Unity'?`<section class="box" style="margin-bottom:14px"><div class="section"><h2>Unity 注册表修改（PlayerPrefs）</h2><div class="row"><label style="font-size:13px"><input type="checkbox" id="ppShowSys"> 显示系统键</label><button id="ppRefresh" type="button">重新读取</button></div></div>
       <div id="ppMeta" class="nds-path" style="margin-bottom:10px">正在读取 Unity PlayerPrefs…</div>
       <input class="search" id="ppSearch" placeholder="搜索键名（例如 Gold / Money / Unlock / CG）">
@@ -1012,6 +1024,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       <div id="saveFields" class="list"></div></section>
       </details>`;
       setupEditor(g);
+      if (g.engine === 'Electron') setupElectronSavePanel(g);
       if (g.engine === 'Unity') { setupUnityMeta(g); setupPlayerPrefs(g); }
       return;
     }
@@ -1021,6 +1034,104 @@ RPG · 角色扮演|RPG|RPG|RPG
       ${!g.installed?'<div class="notice">尚未挂载桥接。先挂载，再启动游戏并进入存档或新游戏。</div>':!g.connected?'<div class="notice">等待游戏连接。请在游戏里进入地图或战斗；若游戏已经运行，挂载后需要重启一次。</div>':''}
       <nav class="tabs">${[['quick','快捷开关'],['actors','角色 & 金币'],['items','物品 / 装备'],['variables','变量 & 开关'],['recall','回想解锁'],['maps','地图']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</nav><div id="panel">${renderPanel()}</div>`;
   }
+  function setupElectronSavePanel(game) {
+    const slotEl = $('#elSlot'), statusEl = $('#elStatus'), listEl = $('#elList'), saveBtn = $('#elSaveBtn');
+    const refreshBtn = $('#elRefresh'), coreBtn = $('#elCoreBtn'), allBtn = $('#elAllBtn'), searchEl = $('#elSearch');
+    let active = null, onlyCore = true, edits = {};
+
+    function renderRows() {
+      if (!active) { listEl.innerHTML = ''; return; }
+      const q = (searchEl.value || '').trim().toLowerCase();
+      const rows = (active.fields || []).filter(f => {
+        if (onlyCore && !f.core && !q) return false;
+        if (q && !f.path.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!rows.length) {
+        listEl.innerHTML = `<div class="empty">${onlyCore && !q ? '当前存档未匹配到核心属性，点击「全部属性」查看全部字段。' : '没有匹配的字段。'}</div>`;
+        return;
+      }
+      listEl.innerHTML = rows.slice(0, 250).map(f => {
+        const cur = Object.prototype.hasOwnProperty.call(edits, f.path) ? edits[f.path] : f.value;
+        const badge = f.core ? '<small style="color:#b87012;font-weight:700">★ 核心</small> ' : '';
+        if (f.type === 'boolean') {
+          return `<div class="entry"><span class="name">${badge}${esc(f.path)}</span><label><input type="checkbox" data-el-bool="${esc(f.path)}" ${cur?'checked':''}> ${cur?'true':'false'}</label></div>`;
+        }
+        return `<div class="entry"><span class="name">${badge}${esc(f.path)}</span><input type="number" step="any" data-el-num="${esc(f.path)}" value="${esc(cur)}" style="width:140px"></div>`;
+      }).join('') + (rows.length > 250 ? `<div class="empty">仅显示前 250 项（共 ${rows.length} 项），请输入关键词缩小范围。</div>` : '');
+    }
+
+    async function loadSlot(id) {
+      if (!id) { active = null; saveBtn.disabled = true; listEl.innerHTML = ''; return; }
+      statusEl.textContent = '正在读取 JSON 存档…';
+      saveBtn.disabled = true;
+      edits = {};
+      try {
+        active = await api(`/api/games/${game.id}/electron-save?id=${encodeURIComponent(id)}`);
+        statusEl.textContent = `${active.name} · 共识别 ${active.totalFields} 个数值/开关项（★ 核心属性 ${active.coreCount} 项）${active.hasSaveMeta ? ' · 保存时自动更新时间戳' : ''}`;
+        saveBtn.disabled = false;
+        if (active.coreCount === 0) { onlyCore = false; coreBtn.classList.remove('primary'); allBtn.classList.add('primary'); }
+        renderRows();
+      } catch (e) {
+        statusEl.textContent = e.message;
+        listEl.innerHTML = '';
+      }
+    }
+
+    async function refresh() {
+      statusEl.textContent = '正在自动查找本机 JSON 存档…';
+      slotEl.innerHTML = '';
+      listEl.innerHTML = '';
+      saveBtn.disabled = true;
+      edits = {};
+      try {
+        const res = await api(`/api/games/${game.id}/electron-save`);
+        if (!res.saves || !res.saves.length) {
+          statusEl.textContent = res.primaryDir
+            ? `在 ${res.primaryDir} 暂未找到 JSON 存档（请先进入游戏保存一次进度后再点「重新检测」）。`
+            : '暂未自动找到 JSON 存档（请先进入游戏保存一次进度，或使用下方「手动选择 JSON 存档」）。';
+          return;
+        }
+        slotEl.innerHTML = res.saves.map(s => `<option value="${esc(s.id)}">${esc(s.name)}（${(s.size/1024).toFixed(1)} KB）· ${esc(s.dir)}</option>`).join('');
+        await loadSlot(res.saves[0].id);
+      } catch (e) {
+        statusEl.textContent = e.message;
+      }
+    }
+
+    slotEl.onchange = () => loadSlot(slotEl.value);
+    refreshBtn.onclick = refresh;
+    coreBtn.onclick = () => { onlyCore = true; coreBtn.classList.add('primary'); allBtn.classList.remove('primary'); renderRows(); };
+    allBtn.onclick = () => { onlyCore = false; allBtn.classList.add('primary'); coreBtn.classList.remove('primary'); renderRows(); };
+    searchEl.oninput = renderRows;
+    listEl.addEventListener('input', e => {
+      const nEl = e.target.closest('[data-el-num]');
+      if (nEl) {
+        const v = Number(nEl.value);
+        if (Number.isFinite(v)) edits[nEl.dataset.elNum] = v;
+      }
+    });
+    listEl.addEventListener('change', e => {
+      const bEl = e.target.closest('[data-el-bool]');
+      if (bEl) { edits[bEl.dataset.elBool] = !!bEl.checked; renderRows(); }
+    });
+    saveBtn.onclick = async () => {
+      if (!active) return;
+      const changes = Object.entries(edits).map(([path, value]) => ({ path, value }));
+      if (!changes.length) { note('尚未修改任何数值。', true); return; }
+      saveBtn.disabled = true;
+      try {
+        const r = await api(`/api/games/${game.id}/electron-save`, 'POST', { id: active.id, changes });
+        note(`已备份原档并保存 ${r.changed} 项修改！重开游戏即可生效。`);
+        await loadSlot(active.id);
+      } catch (e) {
+        note(e.message, true);
+        saveBtn.disabled = false;
+      }
+    };
+    refresh();
+  }
+
   function setupRmvxPanel(game) {
     const slotEl=$('#rmvxSlot'), statusEl=$('#rmvxStatus'), bodyEl=$('#rmvxBody'), saveBtn=$('#rmvxSaveBtn'), refreshBtn=$('#rmvxRefresh');
     let active=null;
@@ -1907,7 +2018,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     if (!settings) return '';
     if (tab === 'quick') {
       const timeVars = state ? findTimeVars(state.variables) : [];
-      const anyTimeLocked = timeVars.some(v => settings.locks && settings.locks[v.id] !== undefined);
+      const anyTimeLocked = !!settings.freezeTime || timeVars.some(v => settings.locks && settings.locks[v.id] !== undefined);
       const timeCard = `<div class="card switchcard" style="margin-top:12px"><div><strong>⏰ 时间锁定（暂停游戏内时钟）</strong><p>${state ? (timeVars.length ? `已自动识别 ${timeVars.length} 个时间变量（${esc(timeVars.slice(0,3).map(v=>v.name).join(' / '))}）` : '未自动匹配到时间变量，可在「变量 & 开关」搜 時間/time 手动锁定') : '连接游戏后自动识别时间变量'}</p></div><button class="toggle ${anyTimeLocked?'on':''}" data-timelock="1" aria-pressed="${anyTimeLocked}" aria-label="切换时间锁定"></button></div>`;
       return `<div class="grid">${toggles.map(([key,label,tip])=>`<div class="card switchcard"><div><strong>${label}</strong><p>${tip}</p></div><button class="toggle ${settings[key]?'on':''}" data-toggle="${key}" aria-pressed="${!!settings[key]}" aria-label="切换${label}"></button></div>`).join('')}</div>${timeCard}<div class="box rates"><h3>倍率</h3>${rateNames.map(([key,label])=>`<div class="rate"><label for="${key}">${label}</label><input id="${key}" type="range" min="0.1" max="10" step="0.1" value="${Math.min(10,Number(settings[key]))}" data-rate="${key}"><input type="number" min="0.1" max="100" step="0.1" value="${Number(settings[key])}" data-rate-number="${key}" title="可输入 0.1 到 100"><span>×</span></div>`).join('')}</div>`;
     }
@@ -1931,7 +2042,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (tab === 'maps') {
       const timeVars = findTimeVars(state.variables);
-      const anyTimeLocked = timeVars.some(v => settings.locks && settings.locks[v.id] !== undefined);
+      const anyTimeLocked = !!settings.freezeTime || timeVars.some(v => settings.locks && settings.locks[v.id] !== undefined);
       return `<div class="box">
         <div class="section"><h3>地图传送 & 时间控制 (${state.maps.length})</h3><button type="button" data-timelock="1" class="${anyTimeLocked?'primary':''}">${anyTimeLocked?'🔓 解除时间锁定':'⏰ 锁定当前时间'}</button></div>
         <div class="notice">传送前建议先另存进度；若目标点在墙体里可微调落点 X / Y。<strong>提示：</strong>像《冬日狂想曲》这类点击式剧情游戏使用事件地图（并非自由走动地图），建议直接用「⏰ 锁定当前时间」或修改变量。</div>
@@ -2047,13 +2158,15 @@ RPG · 角色扮演|RPG|RPG|RPG
         return;
       }
       settings.locks ||= {};
-      const locked=timeVars.some(v=>settings.locks[v.id]!==undefined);
+      const locked=!!settings.freezeTime || timeVars.some(v=>settings.locks[v.id]!==undefined);
       if(locked){
+        settings.freezeTime=false;
         for(const v of timeVars)delete settings.locks[v.id];
-        note(`已解除 ${timeVars.length} 个时间变量的锁定。`);
+        note(`已解除 ${timeVars.length} 个时间变量及 Chronus 时钟的锁定。`);
       }else{
+        settings.freezeTime=true;
         for(const v of timeVars)settings.locks[v.id]=Number(v.value)||0;
-        note(`已锁定当前时间（冻结 ${timeVars.slice(0,3).map(v=>v.name).join(' / ')} 等 ${timeVars.length} 项）！`);
+        note(`已锁定当前时间（冻结 Chronus 时钟 + ${timeVars.slice(0,3).map(v=>v.name).join(' / ')} 等 ${timeVars.length} 项）！`);
       }
       await saveSettings();render();
       return;
@@ -2136,62 +2249,81 @@ RPG · 角色扮演|RPG|RPG|RPG
     const sections = {
       quick: {
         title: '🚀 快速上手',
-        html: `<div class="notice"><strong>3 步开始使用绅士魔盒 3.2：</strong><br>
-          1. 点右上角 <strong>「＋ 添加游戏」</strong> 选择游戏主程序所在文件夹（或点「扫描本机」自动发现，掌机 ROM 点「＋ 添加掌机 ROM」）。<br>
-          2. 在游戏库点击游戏卡片进入对应的专属修改面板（魔盒会自动识别 RPG Maker / 虚幻 / Ren'Py / Unity / WolfRPG / 掌机等引擎）。<br>
-          3. 修改前可点左侧 <strong>「存档管理」</strong> 一键备份存档快照，随时秒还原，不怕改坏档！</div>
-          <p style="margin:8px 0;line-height:1.7"><strong>💡 Steam 正版游戏必看：</strong>直接点魔盒「启动游戏」可能触发 Steam 弹窗（“需要新应用打开 steam 链接”）。正确用法：<br>
-          • <strong>RPG Maker</strong>：先在魔盒点「挂载桥接」，然后<strong>从 Steam 正常启动游戏</strong>，魔盒会自动连上。<br>
-          • <strong>Unity / ACT / 其他</strong>：先从 Steam 启动游戏，再点魔盒 <strong>「⚡ 内存修改（自动附加）」</strong> 即可直接附加修改！</p>`
+        html: `<div class="notice"><strong>3 步开始使用绅士魔盒 3.3：</strong><br>
+          1. <strong>直接拖拽</strong>游戏文件夹、主程序 <code>.exe</code> 或掌机 ROM（<code>.nds/.iso/.cso/.gba</code>）到魔盒窗口任意位置即可批量添加（也可点右上角「＋ 添加游戏」或「扫描本机」）。<br>
+          2. 点击游戏卡片进入对应修改面板，魔盒自动识别 <strong>RPG Maker / 虚幻 / Ren'Py / Unity / Electron / WolfRPG / KrKr / Tyrano / Godot / GameMaker / Bakin / 掌机</strong>。<br>
+          3. 修改前建议点左侧 <strong>「存档管理」</strong> 一键创建快照，改坏随时秒还原！</div>
+          <p style="margin:8px 0;line-height:1.7"><strong>💡 安装与升级小贴士：</strong><br>
+          • <strong>自定义安装盘</strong>：新版安装向导支持自由选择 D 盘等任意目录，自动记住路径并自动清理旧版本，<strong>100% 保留游戏库、壁纸与设置</strong>。<br>
+          • <strong>国内高速更新</strong>：设置里提供「百度网盘（提取码 7777）」「国内镜像直链」「GitHub」多通道下载，点击自动打开系统浏览器。<br>
+          • <strong>缺 WebView2 报错</strong>：安装或启动时如提示缺少 WebView2，点弹窗「是」即可自动打开微软官方运行库下载页（约 1.7 MB）。<br>
+          • <strong>Steam 正版游戏</strong>：RPG Maker 先点「挂载桥接」再从 Steam 启动；Unity/ACT 等先从 Steam 启动再点「⚡ 内存修改（自动附加）」。</p>`
       },
       rm: {
         title: '⚔️ RPG Maker',
-        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. RPG Maker MV / MZ（实时修改 + 免开 MTool 汉化）：</strong><br>
-          • 点 <strong>「挂载桥接」</strong> → 启动游戏并进入地图/读档，右上角显示 <strong>● 已连接</strong> 即可实时生效。<br>
-          • 支持：无敌、秒杀、无限蓝、经验/金币/掉率倍率、不遇敌、穿墙、角色全属性、物品装备添加、变量开关锁定、一键回想解锁、地图传送。<br>
-          • <strong>内置翻译</strong>：如果游戏目录有 <code>ManualTransFile.json</code> / <code>翻译文件.json</code>，魔盒会自动识别，挂载桥接后免开 MTool 直接实时显示中文！</p>
+        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. RPG Maker MV / MZ（实时修改 + 免开 MTool 汉化 + 快捷键）：</strong><br>
+          • 点 <strong>「挂载桥接」</strong> → 启动游戏进入地图/读档，右上角显示 <strong>● 已连接</strong> 即可生效。<br>
+          • <strong>游戏内快捷热键</strong>（无需切屏，左上角弹轻提示）：<br>
+            &nbsp;&nbsp;<code>F1</code> 无敌开关　|　<code>F2</code> 一击必杀　|　<code>F3</code> 全队满血满蓝　|　<code>F4</code> 锁定/恢复游戏时间<br>
+          • <strong>时间锁定（含《冬日狂想曲》等 Chronus 插件游戏）</strong>：面板打开「⏰ 时间锁定」或按 <code>F4</code> 会同时冻结时间变量与 <code>Game_Chronus</code> 时钟（拦截 <code>C_ADD_TIME</code> 切图走表）。<br>
+          • <strong>⚠️ 升级后必做</strong>：如果以前已经挂载过桥接，升级新版魔盒后请务必重新点一次 <strong>「挂载桥接」</strong> 并<strong>重启游戏</strong>，新版 <code>Chronus</code> 锁时与热键才会生效！<br>
+          • <strong>内置翻译</strong>：自动识别游戏目录 <code>ManualTransFile.json</code> / <code>翻译文件.json</code>，挂载后免开 MTool 实时汉化（可在「快捷开关 → 内置 MTool 翻译」随时开关）。<br>
+          • <strong>地图传送</strong>：传送前会自动清理当前对话/事件防卡死；点击式剧情游戏建议优先用「时间锁定」和变量修改。</p>
           <p style="margin:10px 0 0;line-height:1.7"><strong>2. RPG Maker VX Ace / VX / XP（离线存档修改）：</strong><br>
-          • 先退出游戏 → 在面板选择存档槽（<code>Save01.rvdata2</code> 等）→ 修改金币与各角色等级/HP/MP/攻防 → 点 <strong>「备份并保存修改」</strong>（自动生成 <code>.bak</code>）→ 重开游戏读档生效。</p>`
+          • 先退出游戏 → 选择存档槽（<code>Save01.rvdata2</code> 等）→ 修改金币、等级、HP/MP/攻防 → 点 <strong>「备份并保存修改」</strong>（自动留 <code>.bak</code>）→ 重开游戏读档生效。</p>`
+      },
+      electron: {
+        title: '🌐 Electron 存档',
+        html: `<div class="notice"><strong>⭐ 强烈推荐（如 Dead Extraction 等 Electron / 网页内核游戏）：</strong><br>
+          这类游戏底层是 Chromium + V8，<strong>不要用内存修改</strong>（V8 垃圾回收器会搬运对象，常出现“第一次搜到 55 项，第二次筛选变 0”）。直接用魔盒自带的 <strong>「Electron 明文存档修改（save.json）」</strong>，100% 稳定永久生效！</div>
+          <p style="margin:8px 0;line-height:1.7"><strong>4 步修改方法：</strong><br>
+          1. <strong>从旧版升级的用户</strong>：如果列表里以前已添加过该游戏，请先点 <strong>「移出列表」</strong> 再<strong>重新拖入添加</strong>，确保引擎刷新识别为 <code>Electron</code>。<br>
+          2. <strong>先完全关闭游戏</strong>（避免游戏退出时把内存里的旧数据写回覆盖存档）。<br>
+          3. 在游戏页的 <strong>「Electron 明文存档修改（save.json）」</strong> 面板，默认 <strong>「★ 智能精选」</strong> 会自动筛选出 <code>money</code>、<code>level</code>、<code>xp</code>、<code>hp</code>、<code>hunger</code>、<code>affinity</code> 等核心属性（也可切「全部属性」或关键词搜索）。<br>
+          4. 改完数字点 <strong>「备份并保存修改」</strong> → 魔盒会自动生成 <code>.agy.bak</code> 备份并同步刷新 <code>_saveMeta.updatedAt</code> 防回滚时间戳 → 重开游戏即可永久生效！</p>`
       },
       unreal: {
         title: '🎮 虚幻 & Ren\'Py',
-        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. 虚幻引擎（Unreal Engine 4/5 .sav 离线修改）：</strong><br>
-          • <strong>第一步一定要先彻底关闭游戏！</strong>（游戏开着时会把内存里的旧档重新写回磁盘覆盖你的修改）。<br>
-          • 在面板选择 <code>.sav</code> 存档文件 → 默认展示 <strong>「★ 智能精选」</strong> 和自动生成的快捷按钮（金币/体力/压力/全图鉴等），也可切「全部属性」搜索任意中/英/日字段。<br>
-          • 改完点 <strong>「备份并保存修改」</strong>（自动留 <code>.bak</code>），再重新进游戏读档即可！</p>
+        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. 虚幻引擎（Unreal Engine 4/5 .sav 离线修改，含 UE 5.4+）：</strong><br>
+          • <strong>第一步一定要先彻底关闭游戏！</strong>（游戏开着时会覆盖磁盘存档）。<br>
+          • 选择 <code>.sav</code> 存档 → 默认展示 <strong>「★ 智能精选」</strong> 与快捷按钮（金币/体力/压力/好感等），也可切「全部属性」搜中/英/日字段。<br>
+          • 保存自动生成 <code>.bak</code> 并回读校验，重开游戏读档生效；如需内存修改，按钮已自动跳过启动壳直连 <code>*-Win64-Shipping.exe</code>。</p>
           <p style="margin:10px 0 0;line-height:1.7"><strong>2. Ren'Py 视觉小说（热键浮窗修改）：</strong><br>
-          • 勾选需要的功能 → 点 <strong>「挂载修改脚本」</strong>（仅写入独立的 <code>zz_agy_trainer.rpy</code>，不改原游戏文件）→ 启动游戏。<br>
-          • 进游戏后按 <strong>F8</strong>（或 <strong>Shift+G</strong>）唤出修改浮窗改好感度/变量；<strong>Shift+D</strong> 开开发者菜单；<strong>Shift+O</strong> 开控制台。</p>`
+          • 勾选功能 → 点 <strong>「挂载修改脚本」</strong>（仅写入独立的 <code>zz_agy_trainer.rpy</code>）→ 启动游戏。<br>
+          • 进游戏按 <strong>F8</strong>（或 <strong>Shift+G</strong>）唤出浮窗改数值/变量；<strong>Shift+D</strong> 开开发者菜单；<strong>Shift+O</strong> 开控制台。</p>`
       },
       memory: {
         title: '⚡ 内存 & MTool',
-        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. Unity（含 IL2CPP）/ WolfRPG / ACT 通用傻瓜内存修改：</strong><br>
-          • 点 <strong>「⚡ 内存修改（自动附加）」</strong>：如果游戏已经开着（含 Steam / MTool 启动），会自动附加，不会重开第二个窗口！<br>
-          • 默认 <strong>「自动识别 (整数+小数)」</strong>：直接输当前数字点「首次精确搜索」→ 回游戏花钱/掉血 → 输新数字点「再次精确筛选」→ 剩少量项点 <strong>「9999 / 全部修改 / 全部锁定」</strong>。<br>
-          • <strong>无数字血条</strong>：点「未知初始值」→ 回游戏掉血点「变小 ↓」→ 回血点「变大 ↑」即可定位。<br>
-          • <strong>🔍 展开附近属性</strong>：搜到血量等任意 1 项后点它，自动列出前后 ±128 字节相邻属性，游戏里动作时变动项自动标黄，搜一次改整排！</p>
+        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. 通用傻瓜内存修改（Unity / WolfRPG / ACT 等）：</strong><br>
+          • 点 <strong>「⚡ 内存修改（自动附加）」</strong>：游戏已运行时自动附加；同名多进程（含 Electron / NW.js）会自动附加占用最大的主渲染进程并启用 <strong>V8 整数</strong> 扫描，状态栏显示 <code>PID / MB</code>。<br>
+          • <strong>3 个新手快捷向导按钮</strong>：<code>改金币/道具</code>、<code>锁血/锁体力</code>、<code>搜1个改整排</code>，无需懂数据类型。<br>
+          • <strong>精确搜索</strong>：保持默认「自动识别 (整数+小数)」→ 输当前数字点「首次精确搜索」→ 回游戏花钱/掉血 → 输新数字点「再次精确筛选」→ 剩少量项点 <strong>999 / 9999 / 999999 → 全部修改/全部锁定</strong>。<br>
+          • <strong>无数字血条</strong>：点「未知初始值」→ 掉血点「变小 ↓」→ 回血点「变大 ↑」→ 静止点「不变 =」。<br>
+          • <strong>展开附近属性（±128 字节）</strong>：选中任意 1 项点它，回游戏动作时变动属性自动标黄，搜 1 个改整排！支持 <strong>保存/加载 .agymem.json 方案</strong>。</p>
           <p style="margin:10px 0 0;line-height:1.7"><strong>2. MTool 翻译启动（WolfRPG / Unity 等）：</strong><br>
-          • 点 <strong>「🌐 通过 MTool 启动」</strong>，魔盒会自动扫描本机 MTool（未安装可一键跳官网下载）。<br>
-          • 首次运行请把游戏 exe 拖进 MTool 启动，并在 MTool「翻译」页导入 <code>翻译文件.json</code>；以后魔盒会自动执行 <code>与工具一同启动.bat</code> 一键注入！<br>
-          • 提示：WolfRPG 标题界面的“开始/继续”按钮通常是图片，不会翻译，点进去看对话/菜单就是中文。</p>`
+          • 点 <strong>「🌐 通过 MTool 启动」</strong>，自动扫描本机 MTool；首次请拖游戏 exe 进 MTool 并在「翻译」页导入 <code>翻译文件.json</code>，之后魔盒自动运行 <code>与工具一同启动.bat</code> 一键注入。</p>`
       },
       emu: {
-        title: '🕹️ 掌机 & 存档快照',
-        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. NDS / PSP / GBA 金手指：</strong><br>
-          • 点主页 <strong>「＋ 添加掌机 ROM」</strong> 选中 <code>.nds</code> / <code>.iso</code> / <code>.cso</code> / <code>.gba</code>。<br>
-          • 在「软件设置」配置对应模拟器（melonDS / DeSmuME / PPSSPP / mGBA）和 NDS 的 <code>usrcheat.dat</code> 金手指库。<br>
-          • 在游戏页勾选需要的金手指开关 → 点 <strong>「同步金手指到模拟器」</strong> → 启动游戏并在模拟器里开启金手指即可。</p>
-          <p style="margin:10px 0 0;line-height:1.7"><strong>2. 万能存档快照（支持全部引擎）：</strong><br>
-          • 点左侧 <strong>「存档管理」</strong> → 选好游戏 → 点 <strong>「新建存档快照」</strong>，可随时把当前存档打包存成快照（打 Boss 前、做分支选择前、修改前必备）。<br>
-          • 随时一键 <strong>「还原」</strong>，还原前还会自动帮你再备份一份当前档，绝对不怕丢进度！</p>`
+        title: '🕹️ 掌机 & 存档',
+        html: `<p style="margin:6px 0;line-height:1.7"><strong>1. 存档管理（全引擎通用）：</strong><br>
+          • <strong>📂 打开存档位置</strong>：每个引擎工具栏都有直达按钮，一键打开真实存档目录。<br>
+          • <strong>存档快照</strong>：左侧「存档管理」→「创建当前存档快照」，随时回档（还原前自动再备一份当前档）。<br>
+          • <strong>📥 导入/替换存档</strong>：一键导入下载好的通关/全回想存档，自动先为原档打快照防丢失。<br>
+          • <strong>🩺 体检报告</strong>：一键汇总游戏引擎、存档状态与建议，可一键复制发群反馈。</p>
+          <p style="margin:10px 0 0;line-height:1.7"><strong>2. 掌机模拟器（NDS / PSP / GBA）：</strong><br>
+          • 直接拖入或点「＋ 添加掌机 ROM」选择 <code>.nds / .iso / .cso / .gba</code>。<br>
+          • 在「软件设置」配置对应模拟器（melonDS / DeSmuME / PPSSPP / mGBA）与 NDS <code>usrcheat.dat</code> 金手指库。<br>
+          • 勾选金手指（PSP 支持整段粘贴 CWCheat 批量导入）→ 点 <strong>「同步金手指到模拟器」</strong> 即可。</p>`
       },
       faq: {
         title: '❓ 常见问题',
         html: `<p style="margin:6px 0;line-height:1.7">
-          • <strong>Q：更新新版会不会丢游戏库？</strong><br>A：不会！3.2 安装器会自动卸载旧版程序并完整保留你的游戏库和设置。<br>
-          • <strong>Q：虚幻存档改了进游戏怎么没变？</strong><br>A：改存档前必须先退出游戏再点保存，否则游戏运行中会覆盖回旧数据。<br>
-          • <strong>Q：Unity 加密存档怎么解锁全画廊？</strong><br>A：加密存档无法直接拆包，可用「⚡ 内存修改」锁血速通，或导入全回想存档文件覆盖原档。<br>
-          • <strong>Q：遇到适配问题或想反馈新游戏？</strong><br>A：欢迎加官方交流反馈 QQ 群：<strong>1124031281</strong>（点击左下角作者卡片即可一键复制群号），或在左侧「问题反馈」提交！</p>`
+          • <strong>Q：打开软件弹出 “Couldn't find a compatible Webview2 Runtime”？</strong><br>A：电脑缺少微软官方 WebView2 运行时（常见于 Win10 / LTSC）。访问 <code>https://go.microsoft.com/fwlink/p/?LinkId=2124703</code> 安装（约 1.7 MB）即可恢复，3.3 已支持自动检测并引导下载。<br>
+          • <strong>Q：Dead Extraction 等 Electron 游戏内存搜到了改了没用 / 筛选变 0？</strong><br>A：V8 垃圾回收会搬运对象。请先把游戏「移出列表」再重新拖入识别为 <code>Electron</code>，关闭游戏后直接用 <strong>「Electron 明文存档修改（save.json）」</strong> 改 <code>money</code>！<br>
+          • <strong>Q：《冬日狂想曲》锁定时间后切地图时间还是在走？</strong><br>A：请更新到 3.3 并<strong>重新点一次「挂载桥接」+ 重启游戏</strong>，新版已拦截 <code>Chronus.js</code> 的 <code>C_ADD_TIME</code> 走表指令。<br>
+          • <strong>Q：老版本 Unity 4/5.x 识别不到 / 拖拽报错 ENOTDIR？</strong><br>A：3.3 已全面修复，直接把游戏文件夹或 <code>.exe</code> 拖进魔盒即可。<br>
+          • <strong>Q：更新新版会丢游戏库吗？</strong><br>A：不会！安装器自动清理旧版并完整保留游戏库、壁纸和设置。<br>
+          • <strong>Q：官方交流反馈群？</strong><br>A：QQ 群 <strong>1124031281</strong>（点左下角作者卡片一键复制群号），反馈时建议附带「🩺 体检报告」。</p>`
       }
     };
     const renderGuide = (key) => {
@@ -2199,9 +2331,9 @@ RPG · 角色扮演|RPG|RPG|RPG
       const tabsHtml = Object.entries(sections).map(([id, s]) =>
         `<button type="button" data-gtab="${id}" class="${id===k?'primary':''}" style="padding:6px 12px;font-size:13px">${s.title}</button>`
       ).join('');
-      $('#modalTitle').textContent = '📖 绅士魔盒 3.2 · 全引擎使用教程';
+      $('#modalTitle').textContent = '📖 绅士魔盒 3.3 · 全引擎详细使用教程';
       $('#bodyBox').innerHTML = `<div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:6px">${tabsHtml}</div>
-        <div style="background:#f9f8f1;border:1px solid #d5ddd6;border-radius:12px;padding:14px 16px;font-size:14px;color:#223833">${sections[k].html}</div>`;
+        <div style="background:#f9f8f1;border:1px solid #d5ddd6;border-radius:12px;padding:14px 16px;font-size:14px;color:#223833;max-height:62vh;overflow:auto">${sections[k].html}</div>`;
       $('#mailBox').hidden = true;
       $('#bodyBox').querySelectorAll('[data-gtab]').forEach(btn => {
         btn.onclick = () => renderGuide(btn.dataset.gtab);
@@ -2226,15 +2358,14 @@ RPG · 角色扮演|RPG|RPG|RPG
     if (u.mirrorUrl && $('#updateMirror')) { $('#updateMirror').href = u.mirrorUrl; $('#updateMirror').hidden = false; }
     $('#updateBanner').hidden = false;
   }
-  const WHATS_NEW_VERSION = '3.2';
+  const WHATS_NEW_VERSION = '3.3';
   function showWhatsNew(force) {
     if (!force && localStorage.getItem('agyWhatsNewSeen') === WHATS_NEW_VERSION) return;
     const cards = [
-      ['01', '新增 5 大引擎自动识别', '#1e5c52', '新增 KrKr（吉里吉里 .xp3）、TyranoScript / TyranoBuilder、Godot（.pck）、GameMaker（data.win）、RPG Developer Bakin（.rbpak）自动识别，全部直连存档快照与内存修改。'],
-      ['02', 'RPG Maker 游戏内快捷键 F1–F4', '#a86c16', '无需切出游戏窗口！F1 无敌开关、F2 一击必杀、F3 全队满血满蓝、F4 冻结/恢复当前时间变量，左上角带轻提示浮窗。'],
-      ['03', '国内高速下载通道（免翻墙）', '#18486c', '更新横幅与「软件设置」内新增「百度网盘分流 (提取码 7777)」与「国内镜像加速直链」，解决国内访问 GitHub 慢或连不上的问题。'],
-      ['04', '地图传送 / 时间锁定 / 体检报告 / 存档导入', '#703660', '完整包含 3.1 全部功能：MV/MZ 地图一键传送与时间锁定、全回想存档一键导入备份、全部引擎打开存档位置、体检报告一键复制、内存 3 步向导与方案保存。'],
-      ['05', '更新完成自动弹出图文日志卡片', '#266044', '升级后首次打开自动弹出一次本卡片，点「知道了」不再打扰；随时可在「软件设置 → 查看更新日志」重看。']
+      ['01', '拖拽直加游戏 / .exe / 掌机 ROM', '#1e5c52', '直接把游戏文件夹、主程序 .exe 或 .nds / .iso / .cso / .gba 拖进魔盒窗口任意位置，松开即自动识别引擎并加入游戏库（支持批量拖入）。'],
+      ['02', '修复拖入 .exe 报错 & 统一老 Unity 识别', '#a86c16', '修复拖拽主程序 .exe 时误报 ENOTDIR 的问题，并统一所有添加入口对老版本 Unity 4/5.x Mono 游戏的识别逻辑。'],
+      ['03', '国内高速下载通道白名单修复', '#18486c', '桌面端 WebView2 已放行百度网盘与国内镜像直链，点击「百度网盘 (7777)」和「国内镜像直链」直接调用系统浏览器高速下载。'],
+      ['04', '完整包含 3.2 全部功能', '#266044', '自定义安装盘符（不再默认 C 盘）、6 大新引擎识别、RPG Maker F1-F4 快捷键与精准时间锁定、存档导入/快照、体检报告与 3 步傻瓜向导。']
     ];
     $('#modalTitle').textContent = `🎉 绅士魔盒 v${WHATS_NEW_VERSION} 更新完成！`;
     $('#bodyBox').innerHTML = `
@@ -2258,6 +2389,67 @@ RPG · 角色扮演|RPG|RPG|RPG
     };
     if (!$('#modal').open) $('#modal').showModal();
   }
+  // Drag-and-drop games / .exe / ROMs directly into AGY Box (native WebView2 path bridge)
+  let dropDepth = 0;
+  const dropOverlay = $('#dropOverlay');
+  const isFileDrag = e => Array.from(e.dataTransfer?.types || []).includes('Files');
+  window.addEventListener('dragenter', e => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    dropDepth++;
+    if (dropOverlay) dropOverlay.style.display = 'flex';
+  });
+  window.addEventListener('dragover', e => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('dragleave', e => {
+    if (!isFileDrag(e)) return;
+    dropDepth = Math.max(0, dropDepth - 1);
+    if (dropDepth === 0 && dropOverlay) dropOverlay.style.display = 'none';
+  });
+  window.addEventListener('drop', e => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    dropDepth = 0;
+    if (dropOverlay) dropOverlay.style.display = 'none';
+    const files = e.dataTransfer?.files;
+    if (!files || !files.length) return;
+    if (window.chrome?.webview?.postMessageWithAdditionalObjects) {
+      window.chrome.webview.postMessageWithAdditionalObjects({ type: 'dropAdd' }, files);
+    } else {
+      note('浏览器调试模式无法读取拖入的本地路径，请在 AGY Box 桌面端中使用拖拽添加。', true);
+    }
+  });
+  window.__agyOnDropPaths = async paths => {
+    if (!Array.isArray(paths) || !paths.length) return;
+    let added = 0, lastGame = null, lastErr = '';
+    for (const p of paths) {
+      try {
+        let res = await api('/api/games', 'POST', { path: p });
+        if (res.offerLaunchOnly) {
+          res = await api('/api/games', 'POST', { path: p, launchOnly: true });
+        }
+        if (res.game) { added++; lastGame = res.game; }
+      } catch (err) { lastErr = err.message || String(err); }
+    }
+    if (added > 0) {
+      await loadGames();
+      if (added === 1 && lastGame) {
+        selected = lastGame.id;
+        localStorage.setItem('agySelected', selected);
+        tab = 'quick'; search = '';
+        render();
+        note(`已拖入添加：${lastGame.name}（${lastGame.engine}）！`);
+      } else {
+        note(`已批量拖入添加 ${added} 款游戏！`);
+      }
+    } else if (lastErr) {
+      note(lastErr, true);
+    }
+  };
+
   $('#updateDismiss').onclick = () => { $('#updateBanner').hidden = true; };
   api('/api/update-check').then(showUpdateBanner).catch(() => {});
   loadGames().then(() => setTimeout(() => showWhatsNew(false), 350)).catch(e=>note(e.message,true));

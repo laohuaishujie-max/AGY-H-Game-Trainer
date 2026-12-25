@@ -11,7 +11,7 @@ using Microsoft.Win32;
 class Setup {
     const string RegKeyPath = @"Software\AGYBox";
     const string RegValueName = "InstallDir";
-    const string AppVersion = "3.2";
+    const string AppVersion = "3.3";
 
     static string GetSavedInstallDir() {
         try {
@@ -222,6 +222,17 @@ class Setup {
                 link.Save();
             }
 
+            if (!HasWebView2Runtime()) {
+                const string wvUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+                string wvMsg = "已安装到：" + target + "\n";
+                if (cleaned > 0) wvMsg += "并自动卸载清理了 " + cleaned + " 个旧版本（游戏库与设置已保留）。\n";
+                wvMsg += "\n检测到本机缺少微软官方「WebView2 运行时」，直接打开软件可能会提示找不到 WebView2。\n\n点击「是」立即打开微软官方下载页（约 1.7 MB），安装完成后打开桌面「绅士魔盒」即可正常使用！";
+                if (MessageBox.Show(wvMsg, "缺少 WebView2 运行环境 · 绅士魔盒", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes) {
+                    try { Process.Start(wvUrl); } catch { MessageBox.Show("请手动访问：\n" + wvUrl, "绅士魔盒"); }
+                }
+                return;
+            }
+
             string msg = "已安装到：" + target + "\n";
             if (cleaned > 0) msg += "并自动卸载清理了 " + cleaned + " 个旧版本（游戏库与设置已保留）。\n";
             msg += "\n现在打开绅士魔盒吗？";
@@ -229,5 +240,27 @@ class Setup {
         } catch (Exception ex) {
             MessageBox.Show(ex.Message, "安装失败");
         }
+    }
+
+    static bool HasWebView2Runtime() {
+        string[] paths = {
+            @"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+            @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        };
+        foreach (string p in paths) {
+            try {
+                using (var k = Registry.LocalMachine.OpenSubKey(p)) {
+                    var v = k == null ? null : k.GetValue("pv") as string;
+                    if (!string.IsNullOrEmpty(v) && v != "0.0.0.0") return true;
+                }
+            } catch { }
+            try {
+                using (var k = Registry.CurrentUser.OpenSubKey(p)) {
+                    var v = k == null ? null : k.GetValue("pv") as string;
+                    if (!string.IsNullOrEmpty(v) && v != "0.0.0.0") return true;
+                }
+            } catch { }
+        }
+        return false;
     }
 }
