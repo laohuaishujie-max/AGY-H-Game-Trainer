@@ -4,13 +4,26 @@
 
 > **免责声明**：本工具仅供个人本地离线单机体验与编程学习交流使用，不支持任何联机游戏、反作弊绕过或付费校验修改；不分发任何游戏本体或第三方版权资源。
 
-## 绅士魔盒 AGY Box 3.3 · Windows x64
+## 绅士魔盒 AGY Box 3.4 · Windows x64 + Android 伴侣版
 
-**[下载 3.3 安装包（GitHub）](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v3.3.0/AGY-Box-3.3-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v3.3.0) · [百度网盘分流（提取码 7777）](https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777)
+**[下载 3.4 安装包（GitHub）](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/download/v3.4.0/AGY-Box-3.4-Setup.exe)** · [查看更新和校验值](https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases/tag/v3.4.0) · [安卓手机版仓库（AGYBox-Mobile）](https://github.com/laohuaishujie-max/AGYBox-Mobile) · [百度网盘分流（提取码 7777）](https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777)
 
 直接双击安装包即可安装或覆盖升级，**安装器支持自由选择 D 盘等任意安装盘符**，并自动关闭清理旧版本、100% 保留你的游戏库与设置。内置 Node.js；如本机缺少 Microsoft Edge WebView2 运行时，安装器与桌面端会自动中文提示并一键打开微软官方下载页。安装包未做数字签名。
 
-### 3.1 → 3.3 核心更新亮点
+### 3.3 → 3.4 核心更新亮点
+- **Electron 明文存档与物品数量直改（`save.json`）**：自动读取 `resources\app.asar` 内的 `package.json`，精准定位 `%APPDATA%` 下对应的明文 JSON 存档；支持搜索修改核心属性及仓库 / 背包物品 **`count` 数量**，保存前自动检查游戏关闭、生成 `.agy.bak` 备份并刷新 `_saveMeta.updatedAt` 防回滚。
+- **通用内存调试大升级（类 CE 五列固定地址表）**：
+  - 底部新增类 Cheat Engine 五列 **「已固定地址表」**（锁定 / 备注 / 地址 / 类型 / 当前值），勾选即实时锁定、双击改备注、开新搜索不清空，并支持保存/加载 **`.agymem.json` 方案**；
+  - 默认开启 **`1~10000` 血条智能过滤**（针对无数字 UI 血条）；
+  - 多进程程序自动附加内存最大的主渲染进程并支持 **V8 Smi** 整数扫描，状态栏显示 `PID / MB`。
+- **拖拽稳定性 & 全新卡片式界面排版**：
+  - 移除 `pickFolder()` 中易被安全软件误拦的临时编译步骤，修复 `System.IO.IOException` 弹窗报错；
+  - 使用教程与工具栏全面重构为清爽圆角卡片，将 `ENOENT` / `ENOTDIR` 等英文路径报错翻译为友好中文；
+  - 完整保留 `Game_Chronus` 时钟拦截（`F4` 冻结/恢复，老用户升级后请重新点一次「挂载桥接」并重启游戏）。
+- **独立安卓手机版上线（免 Root）**：开源仓库 [AGYBox-Mobile](https://github.com/laohuaishujie-max/AGYBox-Mobile)，纯本地离线改档（JSON / `.rpgsave` / `.rmmzsave`）+ 可拖动 AGY 悬浮球与本地桥接服务；桌面端教程已内置「安卓手机版」详细指引。
+- **Unity DX12 切后台提示**：部分 Unity DX12 游戏切去修改器若出现「未响应」白屏，先在游戏内切换全屏/无边框或给 `.exe` 加启动参数 `-force-d3d11` 即可解决。
+
+### 3.1 → 3.3 已有亮点
 - **拖拽直加游戏 / `.exe` / 掌机 ROM**：把游戏文件夹、主程序 `.exe` 或 `.nds / .iso / .cso / .gba` 拖进魔盒窗口任意位置即可批量添加；修复拖入 `.exe` 报 `ENOTDIR` 的问题。
 - **Electron 明文存档直改（`save.json`）**：自动读取 `resources\app.asar` 内的 `package.json`，精准定位 `%APPDATA%` 下对应的明文 JSON 存档（已实测 Dead Extraction 1.6.0，识别 142 项 / 核心 41 项）；支持 **★ 智能精选** / 全部属性 / 搜索，保存前自动检查游戏关闭、备份 `.agy.bak` 并刷新 `_saveMeta.updatedAt` 防回滚。
 - **RPG Maker `F1–F4` 快捷键 & `Chronus.js` 真正时间锁定**：游戏内直接按 `F1` 无敌 / `F2` 一击必杀 / `F3` 全队满血满蓝 / `F4` 冻结或恢复时间；桥接新增 **`Game_Chronus` 钩子**，彻底解决《冬日狂想曲》等插件游戏切图走表问题（升级后请重新点一次「挂载桥接」并重启游戏）。
