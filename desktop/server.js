@@ -216,6 +216,7 @@ function displayGameName(title, root) {
   const name = typeof title === 'string' ? title.trim() : '';
   return name && !/^\{SYS\d+\}$/i.test(name) ? name : path.basename(root);
 }
+const SKIP_SCAN_DIRS = new Set(['node_modules', '__macosx', '.git', 'save', 'saves', 'audio', 'img', 'movies', 'effects', 'fonts', 'icon', 'locales', 'swiftshader', 'dictionaries', 'monobleedingedge', 'd3d12', 'mtool', 'backup_lg']);
 function gameFiles(dir, detectNested = false) {
   const root = path.resolve(dir);
   const roots = detectNested && path.basename(root).toLowerCase() === 'www' ? [path.dirname(root),root] : [root];
@@ -223,11 +224,33 @@ function gameFiles(dir, detectNested = false) {
   const direct = roots.map(detect).find(Boolean);
   if (direct) return direct;
   if (detectNested && fs.existsSync(root) && fs.statSync(root).isDirectory()) {
-    const matches = fs.readdirSync(root, { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
-      .map(entry => detect(path.join(root, entry.name))).filter(Boolean);
+    const matches = [];
+    const queue = [{ dir: root, depth: 0 }];
+    const seen = new Set([root.toLowerCase()]);
+    for (let i = 0; i < queue.length && queue.length <= 300; i++) {
+      const cur = queue[i];
+      if (cur.depth >= 6) continue;
+      let entries;
+      try { entries = fs.readdirSync(cur.dir, { withFileTypes: true }); }
+      catch { continue; }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        const name = entry.name;
+        if (name.startsWith('.') || SKIP_SCAN_DIRS.has(name.toLowerCase())) continue;
+        const full = path.join(cur.dir, name);
+        const key = full.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const hit = detect(full);
+        if (hit) {
+          matches.push(hit);
+          if (matches.length > 1) throw new Error('此目录下有多个游戏，请使用「扫描本机」批量添加，或直接选择具体游戏文件夹。');
+        } else {
+          queue.push({ dir: full, depth: cur.depth + 1 });
+        }
+      }
+    }
     if (matches.length === 1) return matches[0];
-    if (matches.length > 1) throw new Error('此目录下有多个游戏，请选择要添加的游戏文件夹。');
   }
   throw new Error('未找到 RPG Maker MV/MZ 游戏。请选择游戏主程序所在的文件夹。');
 }
@@ -662,8 +685,8 @@ async function handler(req, res) {
             } catch {}
           }
         }
-        if (depth<3) for (const entry of entries) {
-          if (entry.isDirectory() && !entry.name.startsWith('.') && pending.length<3000)
+        if (depth<6) for (const entry of entries) {
+          if (entry.isDirectory() && !entry.name.startsWith('.') && !SKIP_SCAN_DIRS.has(entry.name.toLowerCase()) && pending.length<3000)
             pending.push({root:path.join(root,entry.name),depth:depth+1});
         }
       }
