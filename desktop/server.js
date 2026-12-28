@@ -16,7 +16,7 @@ const electronSave = require('./electron-save');
 const snapshots = require('./snapshots');
 const emu = require('./emu');
 const unitymeta = require('./unitymeta');
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.4.0';
 const GENRES = new Set(['RPG', 'ACT', 'SLG', 'ADV', 'NDS', '掌机', '其他']);
 function inferGenre(game) {
   if (game.genre && GENRES.has(game.genre)) return game.genre;
@@ -283,7 +283,7 @@ function findTranslationFile(game) {
     }
   }
   const ignoreDirs = new Set(['data', 'js', 'img', 'audio', 'movies', 'fonts', 'icon', 'save', 'locales', 'swiftshader']);
-  const ignoreFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json', 'manifest.json']);
+  const ignoreFiles = new Set(['package.json', 'package-lock.json', 'tsconfig.json', 'manifest.json', 'vk_swiftshader_icd.json']);
   const scanDirs = [root];
   for (const sub of ['www', 'mtool', 'MTool', 'translate', 'translation', 'translations', 'patch', '汉化', '翻译']) {
     const d = path.join(root, sub);
@@ -460,36 +460,8 @@ function pickFolder() {
     $ErrorActionPreference = 'Stop'
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     Add-Type -AssemblyName System.Windows.Forms
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class PickerFocus {
-  [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
-  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr owner,uint command);
-  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
-  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr unused);
-  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
-  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a,uint b,bool attach);
-  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after,int x,int y,int w,int height,uint flags);
-  public static bool Activate(IntPtr owner) {
-    IntPtr dialog=GetWindow(owner,6); // GW_ENABLEDPOPUP for the modal folder picker
-    if(dialog==IntPtr.Zero || dialog==owner) dialog=GetLastActivePopup(owner);
-    if(dialog==IntPtr.Zero || dialog==owner || !IsWindowVisible(dialog)) return false;
-    uint self=GetCurrentThreadId(), other=GetWindowThreadProcessId(GetForegroundWindow(),IntPtr.Zero);
-    bool attached=other!=0 && other!=self && AttachThreadInput(self,other,true);
-    try {
-      SetWindowPos(dialog,new IntPtr(-1),0,0,0,0,3);
-      SetForegroundWindow(dialog);
-      return GetForegroundWindow()==dialog;
-    } finally { if(attached) AttachThreadInput(self,other,false); }
-  }
-}
-'@
     $owner = New-Object System.Windows.Forms.Form
     $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-    $focus = New-Object System.Windows.Forms.Timer
     try {
       $owner.FormBorderStyle = 'None'
       $owner.ShowInTaskbar = $false
@@ -501,13 +473,9 @@ public static class PickerFocus {
       $owner.TopMost = $true
       $owner.Show()
       $owner.Activate()
-      $deadline = [DateTime]::UtcNow.AddSeconds(8)
-      $focus.Interval = 75
-      $focus.add_Tick({ if ([DateTime]::UtcNow -gt $deadline -or [PickerFocus]::Activate($owner.Handle)) { $focus.Stop() } })
-      $focus.Start()
-    $dialog.Description = '选择游戏主程序所在的文件夹'
+      $dialog.Description = '选择游戏主程序所在的文件夹'
       if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::Write($dialog.SelectedPath) }
-    } finally { $focus.Dispose(); $dialog.Dispose(); $owner.Dispose() }
+    } finally { $dialog.Dispose(); $owner.Dispose() }
   `;
   pendingPicker = new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-STA', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],

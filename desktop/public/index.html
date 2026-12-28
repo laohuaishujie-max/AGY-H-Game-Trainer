@@ -173,6 +173,25 @@ dialog{border:1px solid #ccdcd2;border-radius:22px;color:#193e3b;width:min(640px
 .nds-form{display:grid;gap:10px;margin-top:12px}.nds-form textarea{width:100%;border:1px solid #bdcec5;border-radius:10px;background:#fff;padding:9px;font-family:Consolas,monospace;font-size:13px;resize:vertical}
 .nds-path{font-size:12px;color:#56706c;overflow-wrap:anywhere;background:#f3f6f1;padding:6px 10px;border-radius:10px}
 .genre-bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.toolbar button,.toolbar select{height:38px;padding:0 14px;font-size:13.5px;font-weight:600;border-radius:11px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.toolbar .tb-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.guide-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.guide-tabs button{padding:6px 13px;font-size:13px;font-weight:600;border-radius:10px;border:1px solid #cddbd3;background:#fff;color:#284c45}
+.guide-tabs button.primary{background:#1e5c52;color:#fff;border-color:#1e5c52}
+.guide-shell{max-height:60vh;overflow:auto;padding-right:4px;display:grid;gap:10px}
+.guide-hero{background:#eef5f0;border:1px solid #cbe0d5;border-radius:14px;padding:13px 15px}
+.guide-hero strong{display:block;font-size:14px;color:#17443c;margin-bottom:8px}
+.guide-step{display:flex;gap:10px;align-items:flex-start;margin:6px 0;font-size:13px;line-height:1.6;color:#274741}
+.guide-step b.n{flex:0 0 20px;height:20px;border-radius:50%;background:#1e5c52;color:#fff;font-size:11.5px;display:inline-flex;align-items:center;justify-content:center;margin-top:2px}
+.guide-item{background:#fff;border:1px solid #e1e8e2;border-radius:12px;padding:10px 13px;font-size:13px;line-height:1.62;color:#35524c}
+.guide-item strong{color:#17443c;margin-right:4px}
+.guide-item code{background:#f0f4f1;color:#1b4d44;padding:1px 5px;border-radius:5px;font-size:12px;font-family:Consolas,monospace}
+.guide-warn{background:#fff8e6;border:1px solid #ead293;border-radius:12px;padding:10px 13px;font-size:13px;line-height:1.6;color:#6e4a0c}
+.guide-shell .notice{margin:0 0 8px;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.7}
+.guide-shell p{margin:0;background:#fff;border:1px solid #e1e8e2;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.85;color:#2f4c46}
+.guide-shell code{background:#edf3ef;color:#1b4d44;padding:1px 6px;border-radius:5px;font-size:12px;font-family:Consolas,monospace}
+.guide-shell p strong{color:#17443c}
 .genre-bar button{padding:6px 14px;border-radius:18px;font-size:13px;background:#fffef9;border:1px solid #d7e1d8;color:#274c45}
 .genre-bar button.active{background:#21534a;color:#fff;border-color:#21534a;font-weight:700}
 .genre-pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;background:#e3efe6;color:#21534a;margin-right:6px;vertical-align:middle}
@@ -189,7 +208,7 @@ html:lang(en) .hero h2{font-size:clamp(26px,3vw,42px);max-width:68%}
 <button id="feedbackBtn"><i>&#xE8BD;</i>问题反馈</button>
 <button id="supportBtn"><i>&#xEB51;</i>赞助作者</button>
 <button id="settingsBtn"><i>&#xE71D;</i>软件设置</button></nav>
-<div class="owner" id="ownerCard" style="cursor:pointer;gap:10px;align-items:center" title="点击复制官方 QQ 群号 1124031281"><img src="/avatar.png" alt="" style="flex:0 0 auto"><div style="min-width:0;line-height:1.35"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span>老槐树</span><span style="background:#21534a;color:#ffda7b;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px">v3.3</span></div><small style="display:block;white-space:nowrap;font-size:11px;color:#56706c;margin-top:2px">QQ群：1124031281</small></div></div></aside>
+<div class="owner" id="ownerCard" style="cursor:pointer;gap:10px;align-items:center" title="点击复制官方 QQ 群号 1124031281"><img src="/avatar.png" alt="" style="flex:0 0 auto"><div style="min-width:0;line-height:1.35"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span>老槐树</span><span style="background:#21534a;color:#ffda7b;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px">v3.4</span></div><small style="display:block;white-space:nowrap;font-size:11px;color:#56706c;margin-top:2px">QQ群：1124031281</small></div></div></aside>
 <main class="main"><div id="updateBanner" class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap" hidden><span id="updateText"></span><div class="row"><a id="updateBaidu" href="https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777" style="font-weight:700;color:#b26a00">百度网盘 (7777) ↗</a><a id="updateMirror" href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases" style="font-weight:700;color:#21534a" hidden>国内镜像直链 ↗</a><a id="updateLink" href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases" style="font-weight:700;color:#56706c">GitHub 原链 ↗</a><button type="button" id="updateDismiss" style="padding:4px 10px;font-size:12px">稍后</button></div></div><div class="home"><h1>我的游戏<small id="total"></small></h1><div><button id="guideTop">📖 使用教程</button><button id="scanTop">扫描本机</button><button id="addNds">＋ 添加掌机 ROM</button><button id="addGame" class="primary">＋ 添加游戏</button></div></div>
 <div id="library"><section class="hero" id="hero"></section><div class="listTitle"><h2>全部游戏</h2><select id="order"><option value="recent">按最近游玩排序</option><option value="name">按游戏名称排序</option></select></div><div class="genre-bar" id="genreBar"></div><div class="library" id="games"></div></div>
 <div id="content" hidden></div></main></div>
@@ -442,10 +461,18 @@ RPG · 角色扮演|RPG|RPG|RPG
   ];
   const rateNames = [['moveRate','跑图速度倍率'],['expRate','经验倍率'],['goldRate','金币倍率']];
   const statNames = [['level','等级'],['exp','当前经验'],['hp','生命 HP'],['mp','魔法 MP'],['tp','怒气 TP'],['param0','最大生命'],['param1','最大魔法'],['param2','攻击'],['param3','防御'],['param4','魔攻'],['param5','魔防'],['param6','敏捷'],['param7','幸运']];
+  function friendlyErr(msg) {
+    const s = String(msg || '');
+    if (/ENOENT|no such file or directory/i.test(s)) {
+      return '未找到游戏目录（可能已被移动、重命名或删除），请点上方「移出列表」后重新拖入添加。';
+    }
+    if (/ENOTDIR/i.test(s)) return '所选路径不是有效目录，请拖入游戏文件夹或主程序 .exe。';
+    return s;
+  }
   async function api(url, method='GET', data) {
     const response = await fetch(url, { method, headers: {'X-AGY-Session':'__AGY_PAGE_SESSION__',...(data ? {'Content-Type':'application/json'} : {})}, body: data ? JSON.stringify(data) : undefined });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || '请求失败');
+    if (!response.ok) throw new Error(friendlyErr(result.error || '请求失败'));
     return result;
   }
   function note(message, error=false) {
@@ -611,7 +638,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     <div class="nds-path" id="ndsDbPath">${ndsCfg.cheatDbInfo?.valid?'NDS 金手指库：'+esc(ndsCfg.cheatDbPath)+'（共 '+ndsCfg.cheatDbInfo.gameCount+' 款游戏）':ndsCfg.cheatDbPath?'金手指库无效：'+esc(ndsCfg.cheatDbPath):'尚未导入 usrcheat.dat 金手指数据库'}</div>
     <div class="row"><button id="pickNdsDb" type="button">导入 usrcheat.dat</button><button id="clearNdsDb" type="button">清除</button></div>
     <strong>软件版本与更新 · 交流反馈 QQ 群：1124031281</strong>
-    <div class="row"><button id="checkUpdateNow" type="button" class="primary">立即检查更新 (当前 3.3)</button><button id="openWhatsNewBtn" type="button">🆕 查看更新日志</button><button id="copyQQSettings" type="button">复制 QQ 群号 1124031281</button><a href="https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777">百度网盘分流 (7777) ↗</a><a href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases">GitHub ↗</a></div>
+    <div class="row"><button id="checkUpdateNow" type="button" class="primary">立即检查更新 (当前 3.4)</button><button id="openWhatsNewBtn" type="button">🆕 查看更新日志</button><button id="copyQQSettings" type="button">复制 QQ 群号 1124031281</button><a href="https://pan.baidu.com/s/1kvhUlzzpmirO5OKEb6a5_A?pwd=7777">百度网盘分流 (7777) ↗</a><a href="https://github.com/laohuaishujie-max/AGY-H-Game-Trainer/releases">GitHub ↗</a></div>
     <small id="updateStatus" role="status"></small>
     <strong>主页壁纸</strong><div class="preview"></div>
     <div><button id="chooseBg">选择图片</button><button id="restoreBg">恢复默认</button></div>
@@ -730,7 +757,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       <small id="offlineReport" hidden>当前版本未接通在线反馈，请导出邮件草稿并发送给作者。</small>
       <label>游戏名称<input id="reportName" list="titles" maxlength="200" required></label>
       <datalist id="titles">${games.map(g=>'<option value="'+esc(g.name)+'"></option>').join('')}</datalist>
-      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="3.3"></label></div>
+      <div class="pair"><label>游戏引擎<input id="engine" maxlength="80" required></label><label>修改器版本<input readonly value="3.4"></label></div>
       <label>问题描述<textarea id="description" rows="3" maxlength="3000" required placeholder="请描述操作步骤和遇到的问题"></textarea></label>
       <input type="file" hidden multiple id="screenFile" accept="image/png,image/jpeg,image/webp">
       <button type="button" id="attach">Ctrl+V 粘贴或多选截图（最多 9 张）</button>
@@ -815,7 +842,7 @@ RPG · 角色扮演|RPG|RPG|RPG
       }
       throw Error('截图合计过大，请移除部分图片或导出邮件草稿。');
     }
-    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'3.3',description:$('#description').value.trim()};}
+    function report(){return {game:name.value.trim(),engine:engine.value.trim(),version:'3.4',description:$('#description').value.trim()};}
     $('#draft').onclick=()=>{
       if(!form.reportValidity())return;
       const data=report();
@@ -993,14 +1020,14 @@ RPG · 角色扮演|RPG|RPG|RPG
     }
     if (g.launchOnly) {
       $('#content').innerHTML = `<div class="top"><div><h1 class="title">${esc(g.name)}</h1><p class="sub">${esc(g.engine)} · ${esc(g.dir)}</p></div></div>
-      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button><button data-action="launch-mtool">🌐 通过 MTool 启动</button>${g.canSearch?'<button data-action="numbers" class="primary">⚡ 内存修改（自动附加）</button>':''}<button data-action="saves">📂 打开存档位置</button><button type="button" data-diagnose="${g.id}">🩺 体检报告</button><button type="button" data-guide="${g.engine==='Electron'?'electron':'memory'}">❓ 本类教程</button>${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></div>
+      <div class="toolbar"><button data-action="launch" class="primary">启动游戏</button>${g.canSearch?'<button data-action="numbers" class="primary">内存修改（自动附加）</button>':''}<button data-action="launch-mtool">通过 MTool 启动</button><button data-action="saves">打开存档位置</button><button type="button" data-diagnose="${g.id}">体检报告</button><button type="button" data-guide="${g.engine==='Electron'?'electron':'memory'}">本类教程</button><span class="tb-right">${genreSelectHtml(g)}<button data-action="remove" class="danger">移出列表</button></span></div>
       ${g.transFile?'<div class="notice">🌐 已自动检测到翻译文件 <strong>'+esc(g.transFile)+'</strong>：可在「软件设置」配置 MTool.exe 后点击上方「🌐 通过 MTool 启动」直接带翻译游玩。</div>':''}
       ${g.canSearch?`<section class="box" style="margin-bottom:14px"><div class="section"><h2>傻瓜化单机内存修改器（Unity / ACT / RPG / SLG）</h2><button data-action="numbers" class="primary">启动 / 附加修改器</button></div>
       <p style="margin:0;color:#56706c">支持所有 Windows 单机游戏（含 Unity IL2CPP 加密存档游戏）。如果游戏已经启动（含 MTool 启动），点击按钮会<strong>自动附加到运行中的游戏</strong>！默认「自动识别」同时搜索整数与小数，支持一键 9999/999999、全部修改/全部锁定、无数字血条搜索与窗口置顶。</p></section>`:''}
       ${g.engine==='Electron'?`<section class="box" style="margin-bottom:14px"><div class="section"><h2>Electron 明文存档修改（save.json）</h2><button id="elRefresh" type="button">重新检测</button></div>
       <div class="row" style="margin-bottom:10px"><select id="elSlot" style="flex:1"></select><button id="elSaveBtn" class="primary" type="button" disabled>备份并保存修改</button></div>
       <div id="elStatus" class="nds-path" style="margin-bottom:10px">正在自动查找本机 JSON 存档…</div>
-      <div class="row" style="margin-bottom:10px"><button id="elCoreBtn" class="primary" type="button">★ 智能精选</button><button id="elAllBtn" type="button">全部属性</button><input class="search" id="elSearch" style="flex:1;margin:0" placeholder="搜索字段名（例如 money / hp / xp / affinity）"></div>
+      <div class="row" style="margin-bottom:10px"><button id="elCoreBtn" class="primary" type="button">★ 智能精选</button><button id="elAllBtn" type="button">全部属性</button><input class="search" id="elSearch" style="flex:1;margin:0" placeholder="搜索属性或物品英文名（如 money / Rebar / Water Filter / Seed Packet）"></div>
       <div id="elList" class="list" style="max-height:360px;overflow:auto"></div></section>`:''}
       ${g.engine==='Unity'?`<section class="box" style="margin-bottom:14px"><div class="section"><h2>Unity 注册表修改（PlayerPrefs）</h2><div class="row"><label style="font-size:13px"><input type="checkbox" id="ppShowSys"> 显示系统键</label><button id="ppRefresh" type="button">重新读取</button></div></div>
       <div id="ppMeta" class="nds-path" style="margin-bottom:10px">正在读取 Unity PlayerPrefs…</div>
@@ -1044,7 +1071,10 @@ RPG · 角色扮演|RPG|RPG|RPG
       const q = (searchEl.value || '').trim().toLowerCase();
       const rows = (active.fields || []).filter(f => {
         if (onlyCore && !f.core && !q) return false;
-        if (q && !f.path.toLowerCase().includes(q)) return false;
+        if (q) {
+          const hay = `${f.path} ${f.label || ''} ${f.key || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
       if (!rows.length) {
@@ -1053,11 +1083,12 @@ RPG · 角色扮演|RPG|RPG|RPG
       }
       listEl.innerHTML = rows.slice(0, 250).map(f => {
         const cur = Object.prototype.hasOwnProperty.call(edits, f.path) ? edits[f.path] : f.value;
-        const badge = f.core ? '<small style="color:#b87012;font-weight:700">★ 核心</small> ' : '';
+        const badge = f.isItem ? '<small style="color:#1e5c52;font-weight:700">📦 物品</small> ' : (f.core ? '<small style="color:#b87012;font-weight:700">★ 核心</small> ' : '');
+        const text = f.label || f.path;
         if (f.type === 'boolean') {
-          return `<div class="entry"><span class="name">${badge}${esc(f.path)}</span><label><input type="checkbox" data-el-bool="${esc(f.path)}" ${cur?'checked':''}> ${cur?'true':'false'}</label></div>`;
+          return `<div class="entry"><span class="name">${badge}${esc(text)}</span><label><input type="checkbox" data-el-bool="${esc(f.path)}" ${cur?'checked':''}> ${cur?'true':'false'}</label></div>`;
         }
-        return `<div class="entry"><span class="name">${badge}${esc(f.path)}</span><input type="number" step="any" data-el-num="${esc(f.path)}" value="${esc(cur)}" style="width:140px"></div>`;
+        return `<div class="entry"><span class="name">${badge}${esc(text)}</span><input type="number" step="any" data-el-num="${esc(f.path)}" value="${esc(cur)}" style="width:140px"></div>`;
       }).join('') + (rows.length > 250 ? `<div class="empty">仅显示前 250 项（共 ${rows.length} 项），请输入关键词缩小范围。</div>` : '');
     }
 
@@ -2249,7 +2280,7 @@ RPG · 角色扮演|RPG|RPG|RPG
     const sections = {
       quick: {
         title: '🚀 快速上手',
-        html: `<div class="notice"><strong>3 步开始使用绅士魔盒 3.3：</strong><br>
+        html: `<div class="notice"><strong>3 步开始使用绅士魔盒 3.4：</strong><br>
           1. <strong>直接拖拽</strong>游戏文件夹、主程序 <code>.exe</code> 或掌机 ROM（<code>.nds/.iso/.cso/.gba</code>）到魔盒窗口任意位置即可批量添加（也可点右上角「＋ 添加游戏」或「扫描本机」）。<br>
           2. 点击游戏卡片进入对应修改面板，魔盒自动识别 <strong>RPG Maker / 虚幻 / Ren'Py / Unity / Electron / WolfRPG / KrKr / Tyrano / Godot / GameMaker / Bakin / 掌机</strong>。<br>
           3. 修改前建议点左侧 <strong>「存档管理」</strong> 一键创建快照，改坏随时秒还原！</div>
@@ -2315,6 +2346,17 @@ RPG · 角色扮演|RPG|RPG|RPG
           • 在「软件设置」配置对应模拟器（melonDS / DeSmuME / PPSSPP / mGBA）与 NDS <code>usrcheat.dat</code> 金手指库。<br>
           • 勾选金手指（PSP 支持整段粘贴 CWCheat 批量导入）→ 点 <strong>「同步金手指到模拟器」</strong> 即可。</p>`
       },
+      mobile: {
+        title: '📱 安卓手机版',
+        html: `<div class="notice"><strong>AGY Box 手机版（Android · 免 Root · 开源免费）</strong><br>
+          支持 <strong>JoiPlay 悬浮球实时修改（RPG Maker MV/MZ）</strong> 和 <strong>离线改档（JSON / .rpgsave / .rmmzsave）</strong>。<br>
+          项目地址：<a href="https://github.com/laohuaishujie-max/AGYBox-Mobile" style="color:#1e5c52;font-weight:700">github.com/laohuaishujie-max/AGYBox-Mobile ↗</a></div>
+          <p style="margin:8px 0;line-height:1.7"><strong>安卓端使用步骤：</strong><br>
+          1. <strong>获取安装包</strong>：打开上方仓库 → 点顶部 <strong>Actions</strong> → 选最新绿色记录 → 底部 <strong>Artifacts</strong> 下载 <code>AGY-Box-Mobile-debug</code> 解压安装 APK。<br>
+          2. <strong>JoiPlay 实时修改（边玩边改）</strong>：打开 App → 点 <strong>「一键挂载 JoiPlay 游戏」</strong> 选 RPG Maker MV/MZ 游戏目录 → 点 <strong>「开启悬浮球」</strong> 并授予悬浮窗权限 → 启动 JoiPlay 游戏即可点悬浮球实时开 <strong>无敌 / 一击必杀 / 锁时间 / 回满 / 金币 999999</strong>。<br>
+          3. <strong>手机离线改档</strong>：在 App 内直接选择 <code>save.json</code> / <code>file1.rpgsave</code> / <code>file0.rmmzsave</code>，改完导出同名文件覆盖回原目录（记得先点「下载原档备份」）。<br>
+          4. <strong>提示</strong>：安卓免 Root 无法直接读取其他模拟器的内存，非 JoiPlay 游戏请使用离线改档或掌机金手指文件。</p>`
+      },
       faq: {
         title: '❓ 常见问题',
         html: `<p style="margin:6px 0;line-height:1.7">
@@ -2329,11 +2371,10 @@ RPG · 角色扮演|RPG|RPG|RPG
     const renderGuide = (key) => {
       const k = key === 'renpy' ? 'unreal' : (sections[key] ? key : 'quick');
       const tabsHtml = Object.entries(sections).map(([id, s]) =>
-        `<button type="button" data-gtab="${id}" class="${id===k?'primary':''}" style="padding:6px 12px;font-size:13px">${s.title}</button>`
+        `<button type="button" data-gtab="${id}" class="${id===k?'primary':''}">${s.title.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim()}</button>`
       ).join('');
-      $('#modalTitle').textContent = '📖 绅士魔盒 3.3 · 全引擎详细使用教程';
-      $('#bodyBox').innerHTML = `<div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:6px">${tabsHtml}</div>
-        <div style="background:#f9f8f1;border:1px solid #d5ddd6;border-radius:12px;padding:14px 16px;font-size:14px;color:#223833;max-height:62vh;overflow:auto">${sections[k].html}</div>`;
+      $('#modalTitle').textContent = '使用教程 · AGY Box';
+      $('#bodyBox').innerHTML = `<div class="guide-tabs">${tabsHtml}</div><div class="guide-shell" style="background:#f9f8f1;border:1px solid #d5ddd6;border-radius:14px;padding:14px 16px;font-size:13.5px;color:#223833">${sections[k].html}</div>`;
       $('#mailBox').hidden = true;
       $('#bodyBox').querySelectorAll('[data-gtab]').forEach(btn => {
         btn.onclick = () => renderGuide(btn.dataset.gtab);
@@ -2358,14 +2399,14 @@ RPG · 角色扮演|RPG|RPG|RPG
     if (u.mirrorUrl && $('#updateMirror')) { $('#updateMirror').href = u.mirrorUrl; $('#updateMirror').hidden = false; }
     $('#updateBanner').hidden = false;
   }
-  const WHATS_NEW_VERSION = '3.3';
+  const WHATS_NEW_VERSION = '3.4';
   function showWhatsNew(force) {
     if (!force && localStorage.getItem('agyWhatsNewSeen') === WHATS_NEW_VERSION) return;
     const cards = [
-      ['01', '拖拽直加游戏 / .exe / 掌机 ROM', '#1e5c52', '直接把游戏文件夹、主程序 .exe 或 .nds / .iso / .cso / .gba 拖进魔盒窗口任意位置，松开即自动识别引擎并加入游戏库（支持批量拖入）。'],
-      ['02', '修复拖入 .exe 报错 & 统一老 Unity 识别', '#a86c16', '修复拖拽主程序 .exe 时误报 ENOTDIR 的问题，并统一所有添加入口对老版本 Unity 4/5.x Mono 游戏的识别逻辑。'],
-      ['03', '国内高速下载通道白名单修复', '#18486c', '桌面端 WebView2 已放行百度网盘与国内镜像直链，点击「百度网盘 (7777)」和「国内镜像直链」直接调用系统浏览器高速下载。'],
-      ['04', '完整包含 3.2 全部功能', '#266044', '自定义安装盘符（不再默认 C 盘）、6 大新引擎识别、RPG Maker F1-F4 快捷键与精准时间锁定、存档导入/快照、体检报告与 3 步傻瓜向导。']
+      ['01', 'Electron 明文存档与物品数量直改', '#1e5c52', '自动解析 app.asar 并定位本地 save.json，支持直接搜索修改核心属性及仓库 / 背包物品 count 数量，保存前自动备份 .agy.bak 并刷新时间戳。'],
+      ['02', '类 CE 五列固定地址表 & 血条智能过滤', '#a86c16', '通用内存工具底部新增五列「已固定地址表」，勾选即实时锁定、双击改备注、开新搜索不清空，并支持 .agymem.json 方案与 1~10000 血条智能过滤。'],
+      ['03', '拖拽稳定性 & 全新卡片式界面排版', '#18486c', '移除易被杀软误拦的临时编译弹窗，缺失 WebView2 自动中文引导下载；使用教程与工具栏改为清爽圆角卡片，英文路径报错翻译为友好中文。'],
+      ['04', '独立安卓手机版上线（免 Root）', '#266044', '纯本地离线改档（JSON / .rpgsave / .rmmzsave）+ 可拖动 AGY 悬浮球与本地桥接服务，桌面端教程已内置「安卓手机版」完整指引。']
     ];
     $('#modalTitle').textContent = `🎉 绅士魔盒 v${WHATS_NEW_VERSION} 更新完成！`;
     $('#bodyBox').innerHTML = `
@@ -2386,8 +2427,28 @@ RPG · 角色扮演|RPG|RPG|RPG
     $('#whatsNewOk').onclick = () => {
       localStorage.setItem('agyWhatsNewSeen', WHATS_NEW_VERSION);
       $('#modal').close();
+      setTimeout(showSupportPopup, 150);
     };
     if (!$('#modal').open) $('#modal').showModal();
+  }
+  function showSupportPopup() {
+    if ($('#modal').open) return;
+    modal('❤️ 支持作者 · 自愿打赏', `
+      <p style="margin:0 0 12px;color:#4a635e;font-size:13.5px;line-height:1.6">
+        绅士魔盒 <strong>完全免费开源、无广告零捆绑</strong>，所有功能无门槛开放！<br>
+        如果觉得好用，欢迎自愿扫码请老槐树喝杯奶茶 ☕（<strong>不打赏也完全不影响任何功能</strong>）。
+      </p>
+      <div class="pay">
+        <figure><figcaption>微信支付</figcaption><img src="/wechat.png" alt="微信支付"></figure>
+        <figure><figcaption>支付宝</figcaption><img src="/alipay.jpg" alt="支付宝"></figure>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:14px">
+        <small style="color:#56706c">官方交流反馈 QQ 群：<strong>1124031281</strong></small>
+        <button type="button" id="supportPopupClose" class="primary">下次再说，开始使用</button>
+      </div>
+    `);
+    const closeBtn = $('#supportPopupClose');
+    if (closeBtn) closeBtn.onclick = () => $('#modal').close();
   }
   // Drag-and-drop games / .exe / ROMs directly into AGY Box (native WebView2 path bridge)
   let dropDepth = 0;
@@ -2452,7 +2513,10 @@ RPG · 角色扮演|RPG|RPG|RPG
 
   $('#updateDismiss').onclick = () => { $('#updateBanner').hidden = true; };
   api('/api/update-check').then(showUpdateBanner).catch(() => {});
-  loadGames().then(() => setTimeout(() => showWhatsNew(false), 350)).catch(e=>note(e.message,true));
+  loadGames().then(() => setTimeout(() => {
+    if (localStorage.getItem('agyWhatsNewSeen') !== WHATS_NEW_VERSION) showWhatsNew(false);
+    else showSupportPopup();
+  }, 350)).catch(e=>note(e.message,true));
   setInterval(() => { if($('#library').hidden && selected && !selectedGame()?.launchOnly && !['NDS','PSP','GBA','RenPy','Unreal','VXAce','VX','XP'].includes(selectedGame()?.engine))loadState(); }, 1100);
   setInterval(() => { api('/api/games').then(r=>{games=r.games;renderGames();}).catch(()=>{}); }, 4000);
 })();

@@ -11,7 +11,7 @@ using Microsoft.Win32;
 class Setup {
     const string RegKeyPath = @"Software\AGYBox";
     const string RegValueName = "InstallDir";
-    const string AppVersion = "3.3";
+    const string AppVersion = "3.4";
 
     static string GetSavedInstallDir() {
         try {

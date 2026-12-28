@@ -149,16 +149,45 @@ function listSaves(gameDir) {
   };
 }
 
+const ITEM_COUNT_KEYS = ['count', 'qty', 'quantity', 'amount', 'stack'];
+
+function extractArrayItems(arr, arrayPath, out, maxItems = 400) {
+  let added = 0;
+  for (let i = 0; i < arr.length && added < maxItems; i++) {
+    const it = arr[i];
+    if (!it || typeof it !== 'object' || Array.isArray(it)) continue;
+    const itemName = typeof it.name === 'string' && it.name.trim()
+      ? it.name.trim()
+      : (typeof it.itemName === 'string' && it.itemName.trim() ? it.itemName.trim() : '');
+    if (!itemName) continue;
+    const countKey = ITEM_COUNT_KEYS.find(k => typeof it[k] === 'number' && Number.isFinite(it[k]));
+    if (!countKey) continue;
+    const slotTag = arrayPath.replace(/\.items$/i, '');
+    out.push({
+      path: `${arrayPath}[${i}].${countKey}`,
+      key: itemName,
+      label: `物品 · ${itemName}（${slotTag} #${i + 1}）`,
+      type: 'number',
+      value: it[countKey],
+      core: false,
+      isItem: true
+    });
+    added++;
+  }
+}
+
 function flattenFields(obj, prefix = '', depth = 0, out = []) {
   if (depth > 4 || !obj || typeof obj !== 'object') return out;
   for (const [k, v] of Object.entries(obj)) {
-    if (out.length >= 600) break;
+    if (out.length >= 1500) break;
     if (k === '_saveMeta' || k.startsWith('__')) continue;
     const fullKey = prefix ? `${prefix}.${k}` : k;
     if (typeof v === 'number' && Number.isFinite(v)) {
       out.push({ path: fullKey, key: k, type: 'number', value: v, core: CORE_RE.test(fullKey) });
     } else if (typeof v === 'boolean') {
       out.push({ path: fullKey, key: k, type: 'boolean', value: v, core: CORE_RE.test(fullKey) });
+    } else if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'object' && v[0] !== null) {
+      extractArrayItems(v, fullKey, out);
     } else if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
       flattenFields(v, fullKey, depth + 1, out);
     }
@@ -190,20 +219,34 @@ function inspectSave(gameDir, filePath) {
   };
 }
 
-function setByPath(obj, dotPath, value) {
-  const parts = String(dotPath || '').split('.');
-  if (!parts.length || parts.some(p => !p || p === '__proto__' || p === 'constructor' || p === 'prototype')) {
-    throw new Error('非法的字段路径。');
+function parsePathTokens(dotPath) {
+  const tokens = [];
+  const re = /([^.[\]]+)|\[(\d+)\]/g;
+  let m;
+  while ((m = re.exec(String(dotPath || ''))) !== null) {
+    if (m[1] !== undefined) {
+      if (m[1] === '__proto__' || m[1] === 'constructor' || m[1] === 'prototype') throw new Error('非法的字段路径。');
+      tokens.push(m[1]);
+    } else if (m[2] !== undefined) {
+      tokens.push(Number(m[2]));
+    }
   }
+  if (!tokens.length) throw new Error('非法的字段路径。');
+  return tokens;
+}
+
+function setByPath(obj, dotPath, value) {
+  const parts = parsePathTokens(dotPath);
   let cur = obj;
   for (let i = 0; i < parts.length - 1; i++) {
-    if (!cur || typeof cur[parts[i]] !== 'object' || cur[parts[i]] === null) {
+    const p = parts[i];
+    if (cur === null || typeof cur !== 'object' || !(p in cur)) {
       throw new Error(`找不到字段路径：${dotPath}`);
     }
-    cur = cur[parts[i]];
+    cur = cur[p];
   }
   const leaf = parts[parts.length - 1];
-  if (!Object.prototype.hasOwnProperty.call(cur, leaf)) {
+  if (cur === null || typeof cur !== 'object' || !(leaf in cur)) {
     throw new Error(`找不到字段：${dotPath}`);
   }
   const oldVal = cur[leaf];

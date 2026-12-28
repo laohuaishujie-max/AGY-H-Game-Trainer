@@ -181,7 +181,12 @@ sealed class GameNumbers {
         Scan(ValueKind.Int32, CompareOp.Exact, value, refine, false, cancel);
     }
 
-    public void Scan(ValueKind targetKind, CompareOp op, double value, bool refine, bool fuzzyFloat, CancellationToken cancel) {
+    static bool InSmartHpRange(double prev, double cur, ValueKind k) {
+        double minPrev = (k == ValueKind.Float || k == ValueKind.Double) ? 0.1 : 1.0;
+        return prev >= minPrev && prev <= 10000.0 && cur >= 0.0 && cur <= 10000.0;
+    }
+
+    public void Scan(ValueKind targetKind, CompareOp op, double value, bool refine, bool fuzzyFloat, CancellationToken cancel, bool smartHpFilter = false) {
         narrowed = false;
         if (game.HasExited) throw new Exception("游戏已退出。请从魔盒重新启动。");
         if (!refine) {
@@ -231,13 +236,13 @@ sealed class GameNumbers {
                     for (int j = 0; j + 4 <= curBuf.Length; j += 4) {
                         double pI = Decode(chunk.Data, j, ValueKind.Int32);
                         double cI = Decode(curBuf, j, ValueKind.Int32);
-                        if (op == CompareOp.Exact ? MatchesExact(cI, value, ValueKind.Int32, false) : MatchesCompare(cI, pI, op, ValueKind.Int32)) {
+                        if ((!smartHpFilter || InSmartHpRange(pI, cI, ValueKind.Int32)) && (op == CompareOp.Exact ? MatchesExact(cI, value, ValueKind.Int32, false) : MatchesCompare(cI, pI, op, ValueKind.Int32))) {
                             if (next.Count >= MaxHits) throw new Exception("匹配过多（超过 30 万项）。请再改变一次数值，或改用精确数值搜索。");
                             next.Add(new HitItem { Address = chunk.Start + j, Kind = ValueKind.Int32, LastValue = cI });
                         }
                         double pF = Decode(chunk.Data, j, ValueKind.Float);
                         double cF = Decode(curBuf, j, ValueKind.Float);
-                        if (Math.Abs(cF) < 1e9 && Math.Abs(pF) < 1e9 && (op == CompareOp.Exact ? MatchesExact(cF, value, ValueKind.Float, fuzzyFloat) : MatchesCompare(cF, pF, op, ValueKind.Float))) {
+                        if (Math.Abs(cF) < 1e9 && Math.Abs(pF) < 1e9 && (!smartHpFilter || InSmartHpRange(pF, cF, ValueKind.Float)) && (op == CompareOp.Exact ? MatchesExact(cF, value, ValueKind.Float, fuzzyFloat) : MatchesCompare(cF, pF, op, ValueKind.Float))) {
                             if (next.Count >= MaxHits) throw new Exception("匹配过多（超过 30 万项）。请再改变一次数值，或改用精确数值搜索。");
                             next.Add(new HitItem { Address = chunk.Start + j, Kind = ValueKind.Float, LastValue = cF });
                         }
@@ -246,6 +251,7 @@ sealed class GameNumbers {
                     for (int j = 0; j + width <= curBuf.Length; j += width) {
                         double prevVal = Decode(chunk.Data, j, kind);
                         double curVal = Decode(curBuf, j, kind);
+                        if (smartHpFilter && !InSmartHpRange(prevVal, curVal, kind)) continue;
                         bool ok = op == CompareOp.Exact
                             ? MatchesExact(curVal, value, kind, fuzzyFloat)
                             : MatchesCompare(curVal, prevVal, op, kind);
@@ -435,6 +441,7 @@ sealed class NumberWindow : Form {
     readonly TextBox current = new TextBox { Width = 140, Font = new Font("Microsoft YaHei", 11) };
     readonly TextBox target = new TextBox { Width = 128, Font = new Font("Microsoft YaHei", 11) };
     readonly CheckBox fuzzyCheck = new CheckBox { Text = "小数取整近似", AutoSize = true, Checked = true };
+    readonly CheckBox smartHpCheck = new CheckBox { Text = "血条智能过滤 (1~10000)", AutoSize = true, Checked = true };
     readonly CheckBox topMostCheck = new CheckBox { Text = "窗口置顶", AutoSize = true, Checked = false };
     readonly Button helpBtn = SmallBtn("? 使用教程");
     readonly Button firstBtn = ButtonFor("首次精确搜索");
@@ -449,6 +456,11 @@ sealed class NumberWindow : Form {
     readonly Button lockAllBtn = ButtonFor("全部锁定");
     readonly Button nearbyBtn = ButtonFor("展开附近属性");
     readonly Button clearLockBtn = ButtonFor("清空锁定");
+    readonly Button pinBtn = ButtonFor("↓ 加入地址表");
+    readonly Button pinRenameBtn = SmallBtn("改备注");
+    readonly Button pinWriteBtn = SmallBtn("写入目标值");
+    readonly Button pinRemoveBtn = SmallBtn("移除选中");
+    readonly Button pinClearBtn = SmallBtn("清空地址表");
     readonly Button saveSchemeBtn = SmallBtn("保存方案");
     readonly Button loadSchemeBtn = SmallBtn("加载方案");
     readonly Button wizMoneyBtn = ButtonFor("改金币/道具");
@@ -457,7 +469,16 @@ sealed class NumberWindow : Form {
     readonly Button preset999Btn = SmallBtn("999");
     readonly Button preset9999Btn = SmallBtn("9999");
     readonly Button presetMaxBtn = SmallBtn("999999");
-    readonly ListView list = new ListView { View = View.Details, FullRowSelect = true, GridLines = true, Width = 560, Height = 175 };
+    readonly ListView list = new ListView { View = View.Details, FullRowSelect = true, GridLines = true, Width = 560, Height = 140 };
+    readonly ListView pinList = new ListView { View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = true, Width = 560, Height = 132 };
+    readonly List<SavedEntry> savedEntries = new List<SavedEntry>();
+    bool updatingPinChecks;
+    int pinTickCount;
+    sealed class SavedEntry {
+        public long Address;
+        public ValueKind Kind;
+        public string Label;
+    }
     readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(560, 0) };
     readonly System.Windows.Forms.Timer freezeTimer = new System.Windows.Forms.Timer { Interval = 150 };
     readonly CancellationTokenSource cancel = new CancellationTokenSource();
@@ -513,6 +534,12 @@ sealed class NumberWindow : Form {
         list.Columns.Add("上次值", 148);
         list.Columns.Add("锁定状态", 132);
 
+        pinList.Columns.Add("锁定", 48);
+        pinList.Columns.Add("备注", 132);
+        pinList.Columns.Add("地址", 122);
+        pinList.Columns.Add("类型", 64);
+        pinList.Columns.Add("当前值", 172);
+
         var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(18) };
         panel.Controls.Add(new Label {
             Text = game.ProcessName + (attached ? "（已附加运行中游戏）" : "") + "  ·  傻瓜化内存修改",
@@ -527,13 +554,19 @@ sealed class NumberWindow : Form {
             Text = "新手直接点下方 3 个快捷向导按钮即可，不用自己选数据类型："
         });
         panel.Controls.Add(Row(wizMoneyBtn, wizHpBtn, wizNearbyBtn));
-        panel.Controls.Add(Row(new Label { Text = "搜索模式", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, typeBox, fuzzyCheck, topMostCheck, helpBtn));
+        panel.Controls.Add(Row(new Label { Text = "搜索模式", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, typeBox, fuzzyCheck, smartHpCheck, topMostCheck, helpBtn));
         panel.Controls.Add(Row(new Label { Text = "当前数值", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, current, firstBtn, unknownBtn));
         panel.Controls.Add(Row(nextExactBtn, incBtn, decBtn, sameBtn));
         panel.Controls.Add(list);
         panel.Controls.Add(Row(new Label { Text = "目标数值", AutoSize = true, Margin = new Padding(0, 6, 6, 0) }, target, preset999Btn, preset9999Btn, presetMaxBtn));
-        panel.Controls.Add(Row(applyBtn, lockBtn, applyAllBtn, lockAllBtn, nearbyBtn, clearLockBtn));
-        panel.Controls.Add(Row(saveSchemeBtn, loadSchemeBtn));
+        panel.Controls.Add(Row(applyBtn, lockBtn, pinBtn, applyAllBtn, lockAllBtn, nearbyBtn, clearLockBtn));
+        panel.Controls.Add(new Label {
+            Text = "已固定地址表（类 CE 底部区，新搜索不会清空 · 勾选左侧复选框即锁定）",
+            AutoSize = true, MaximumSize = new Size(560, 0), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold),
+            Margin = new Padding(0, 6, 0, 2)
+        });
+        panel.Controls.Add(pinList);
+        panel.Controls.Add(Row(pinRenameBtn, pinWriteBtn, pinRemoveBtn, pinClearBtn, saveSchemeBtn, loadSchemeBtn));
         panel.Controls.Add(status);
         Controls.Add(panel);
 
@@ -579,6 +612,20 @@ sealed class NumberWindow : Form {
         applyAllBtn.Click += delegate { ApplyAllTargets(false); };
         lockAllBtn.Click += delegate { ApplyAllTargets(true); };
         nearbyBtn.Click += delegate { OpenNearbyWindow(); };
+        pinBtn.Click += delegate { PinSelectedSearchHit(); };
+        pinRenameBtn.Click += delegate { RenameSelectedPin(); };
+        pinWriteBtn.Click += delegate { WriteSelectedPin(); };
+        pinRemoveBtn.Click += delegate { RemoveSelectedPin(); };
+        pinClearBtn.Click += delegate {
+            foreach (var e in savedEntries) numbers.RemoveLock(e.Address);
+            savedEntries.Clear();
+            RefreshPinList();
+            RefreshList();
+            UpdateButtons();
+            status.Text = "已清空已固定地址表。";
+        };
+        pinList.ItemChecked += OnPinItemChecked;
+        pinList.DoubleClick += delegate { RenameSelectedPin(); };
         saveSchemeBtn.Click += delegate { SaveScheme(); };
         loadSchemeBtn.Click += delegate { LoadScheme(); };
         wizMoneyBtn.Click += delegate {
@@ -604,12 +651,20 @@ sealed class NumberWindow : Form {
         clearLockBtn.Click += delegate {
             foreach (var l in numbers.GetLocks()) numbers.RemoveLock(l.Address);
             RefreshList();
+            RefreshPinList();
             status.Text = "已清空全部数值锁定。";
             UpdateButtons();
         };
         list.SelectedIndexChanged += delegate { UpdateButtons(); };
 
-        freezeTimer.Tick += delegate { numbers.TickLocks(); };
+        freezeTimer.Tick += delegate {
+            numbers.TickLocks();
+            pinTickCount++;
+            if (pinTickCount >= 3 && savedEntries.Count > 0 && !IsDisposed) {
+                pinTickCount = 0;
+                UpdatePinLiveValues();
+            }
+        };
         freezeTimer.Start();
 
         FormClosing += delegate { freezeTimer.Stop(); cancel.Cancel(); };
@@ -639,10 +694,12 @@ sealed class NumberWindow : Form {
         firstBtn.Enabled = unknownBtn.Enabled = current.Enabled = typeBox.Enabled = true;
         nextExactBtn.Enabled = incBtn.Enabled = decBtn.Enabled = sameBtn.Enabled = hasCand;
         bool hasRow = list.SelectedIndices.Count > 0 || (!numbers.HasSnapshot && numbers.Count == 1);
-        applyBtn.Enabled = lockBtn.Enabled = nearbyBtn.Enabled = hasRow && !game.HasExited;
+        applyBtn.Enabled = lockBtn.Enabled = pinBtn.Enabled = nearbyBtn.Enabled = hasRow && !game.HasExited;
         bool canBatch = !numbers.HasSnapshot && numbers.Count >= 1 && numbers.Count <= 20 && !game.HasExited;
         applyAllBtn.Enabled = lockAllBtn.Enabled = canBatch;
         clearLockBtn.Enabled = numbers.GetLocks().Count > 0;
+        bool hasPins = savedEntries.Count > 0;
+        pinRenameBtn.Enabled = pinWriteBtn.Enabled = pinRemoveBtn.Enabled = pinClearBtn.Enabled = hasPins && !game.HasExited;
     }
 
     void RefreshList() {
@@ -674,10 +731,11 @@ sealed class NumberWindow : Form {
         }
         var kind = SelectedKind();
         bool fuzzy = fuzzyCheck.Checked && (kind == ValueKind.Auto || kind == ValueKind.Float || kind == ValueKind.Double) && Math.Abs(val - Math.Round(val)) < 1e-6;
+        bool smartHp = smartHpCheck.Checked && op != CompareOp.Exact;
         firstBtn.Enabled = unknownBtn.Enabled = nextExactBtn.Enabled = incBtn.Enabled = decBtn.Enabled = sameBtn.Enabled = applyBtn.Enabled = lockBtn.Enabled = applyAllBtn.Enabled = lockAllBtn.Enabled = false;
         status.Text = op == CompareOp.Unknown ? "正在记录内存快照…" : "搜索中…";
         try {
-            await Task.Run(() => numbers.Scan(kind, op, val, refine, fuzzy, cancel.Token));
+            await Task.Run(() => numbers.Scan(kind, op, val, refine, fuzzy, cancel.Token, smartHp));
             RefreshList();
             if (numbers.HasSnapshot) {
                 status.Text = "已记录初始快照。请回到游戏改变血量/体力/数值，再点击「变小 ↓」「变大 ↑」或「不变 =」。";
@@ -721,7 +779,8 @@ sealed class NumberWindow : Form {
         try {
             if (toggleLock) {
                 numbers.SetLock(addr, hit.Kind, val, "#" + (idx + 1));
-                status.Text = "已锁定第 #" + (idx + 1) + " 项（" + KindLabel(hit.Kind) + "）为 " + val + "。";
+                PinAddress(addr, hit.Kind, "锁定项" + (savedEntries.Count + 1));
+                status.Text = "已锁定第 #" + (idx + 1) + " 项（" + KindLabel(hit.Kind) + "）为 " + val + "，并已固定到下方地址表！";
             } else {
                 numbers.WriteHit(idx, val);
                 status.Text = "已写入 " + val + " 并回读成功，请回到游戏确认。";
@@ -747,8 +806,10 @@ sealed class NumberWindow : Form {
         for (int i = 0; i < numbers.Hits.Count; i++) {
             var hit = numbers.Hits[i];
             try {
-                if (lockAll) numbers.SetLock(hit.Address, hit.Kind, val, "#" + (i + 1));
-                else numbers.WriteHit(i, val);
+                if (lockAll) {
+                    numbers.SetLock(hit.Address, hit.Kind, val, "#" + (i + 1));
+                    PinAddress(hit.Address, hit.Kind, "锁定项" + (savedEntries.Count + 1));
+                } else numbers.WriteHit(i, val);
                 okCount++;
             } catch { }
         }
@@ -786,11 +847,163 @@ sealed class NumberWindow : Form {
         public List<SchemeItem> Items { get; set; }
     }
 
+    void PinAddress(long addr, ValueKind k, string defaultLabel) {
+        if (savedEntries.Exists(e => e.Address == addr)) return;
+        savedEntries.Add(new SavedEntry { Address = addr, Kind = k, Label = defaultLabel });
+        RefreshPinList();
+    }
+
+    string PromptLabel(string title, string initial) {
+        using (var f = new Form {
+            Text = title, Width = 340, Height = 148, StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            Font = Font, BackColor = BackColor, ForeColor = ForeColor
+        }) {
+            var tb = new TextBox { Text = initial, Left = 16, Top = 18, Width = 292 };
+            var ok = new Button { Text = "确定", Left = 148, Top = 62, Width = 76, DialogResult = DialogResult.OK };
+            var cn = new Button { Text = "取消", Left = 232, Top = 62, Width = 76, DialogResult = DialogResult.Cancel };
+            f.Controls.AddRange(new Control[] { tb, ok, cn });
+            f.AcceptButton = ok; f.CancelButton = cn;
+            return f.ShowDialog(this) == DialogResult.OK ? (tb.Text ?? "").Trim() : null;
+        }
+    }
+
+    void PinSelectedSearchHit() {
+        int idx = list.SelectedIndices.Count > 0 ? list.SelectedIndices[0] : (numbers.Count == 1 ? 0 : -1);
+        if (idx < 0 || idx >= numbers.Hits.Count) {
+            status.Text = "请先在上方搜索结果中选中一项，再点「↓ 加入地址表」。";
+            return;
+        }
+        var hit = numbers.Hits[idx];
+        if (savedEntries.Exists(e => e.Address == hit.Address)) {
+            status.Text = "该地址已经在下方地址表里了。";
+            return;
+        }
+        string defName = "项目" + (savedEntries.Count + 1);
+        string name = PromptLabel("给固定地址起个备注（如：金币 / 血量）", defName);
+        if (name == null) return;
+        if (name.Length == 0) name = defName;
+        PinAddress(hit.Address, hit.Kind, name);
+        UpdateButtons();
+        status.Text = "已将「" + name + "」加入下方已固定地址表！现在可以安心进行新搜索了。";
+    }
+
+    void RefreshPinList() {
+        updatingPinChecks = true;
+        pinList.BeginUpdate();
+        pinList.Items.Clear();
+        for (int i = 0; i < savedEntries.Count; i++) {
+            var e = savedEntries[i];
+            double live;
+            string curStr = numbers.TryReadValue(e.Address, e.Kind, out live) ? live.ToString("G9", CultureInfo.InvariantCulture) : "(不可读)";
+            var item = new ListViewItem("");
+            item.Checked = numbers.IsLocked(e.Address);
+            item.SubItems.Add(e.Label ?? "");
+            item.SubItems.Add("0x" + e.Address.ToString("X"));
+            item.SubItems.Add(KindLabel(e.Kind));
+            item.SubItems.Add(curStr);
+            item.Tag = i;
+            pinList.Items.Add(item);
+        }
+        pinList.EndUpdate();
+        updatingPinChecks = false;
+    }
+
+    void UpdatePinLiveValues() {
+        for (int i = 0; i < pinList.Items.Count && i < savedEntries.Count; i++) {
+            var e = savedEntries[i];
+            double live;
+            string curStr = numbers.TryReadValue(e.Address, e.Kind, out live) ? live.ToString("G9", CultureInfo.InvariantCulture) : "(不可读)";
+            if (pinList.Items[i].SubItems[4].Text != curStr) pinList.Items[i].SubItems[4].Text = curStr;
+        }
+    }
+
+    void OnPinItemChecked(object sender, ItemCheckedEventArgs args) {
+        if (updatingPinChecks) return;
+        if (!(args.Item.Tag is int)) return;
+        int idx = (int)args.Item.Tag;
+        if (idx < 0 || idx >= savedEntries.Count) return;
+        var e = savedEntries[idx];
+        if (!args.Item.Checked) {
+            numbers.RemoveLock(e.Address);
+            status.Text = "已取消锁定「" + e.Label + "」。";
+        } else {
+            double val;
+            if (!TryParseNumber(target.Text, out val)) {
+                if (!numbers.TryReadValue(e.Address, e.Kind, out val)) {
+                    updatingPinChecks = true; args.Item.Checked = false; updatingPinChecks = false;
+                    status.Text = "当前地址不可读，无法锁定。";
+                    return;
+                }
+            }
+            try {
+                numbers.SetLock(e.Address, e.Kind, val, e.Label);
+                status.Text = "已锁定「" + e.Label + "」为 " + val + "！";
+            } catch (Exception ex) {
+                updatingPinChecks = true; args.Item.Checked = false; updatingPinChecks = false;
+                status.Text = ex.Message;
+            }
+        }
+        RefreshList();
+        UpdateButtons();
+    }
+
+    void RenameSelectedPin() {
+        if (pinList.SelectedIndices.Count == 0) { status.Text = "请先在下方地址表中选中一行。"; return; }
+        int idx = pinList.SelectedIndices[0];
+        var e = savedEntries[idx];
+        string name = PromptLabel("修改备注", e.Label ?? "");
+        if (name == null || name.Length == 0) return;
+        e.Label = name;
+        RefreshPinList();
+        status.Text = "备注已更新为「" + name + "」。";
+    }
+
+    void WriteSelectedPin() {
+        if (pinList.SelectedIndices.Count == 0) { status.Text = "请先在下方地址表中选中一行。"; return; }
+        double val;
+        if (!TryParseNumber(target.Text, out val)) { status.Text = "请先在「目标数值」填入要写入的数字（或点 999 / 9999 / 999999）。"; return; }
+        int idx = pinList.SelectedIndices[0];
+        var e = savedEntries[idx];
+        try {
+            numbers.WriteAddress(e.Address, e.Kind, val, false, 0);
+            if (numbers.IsLocked(e.Address)) numbers.SetLock(e.Address, e.Kind, val, e.Label);
+            UpdatePinLiveValues();
+            RefreshList();
+            status.Text = "已将「" + e.Label + "」修改为 " + val + "！";
+        } catch (Exception ex) { status.Text = ex.Message; }
+    }
+
+    void RemoveSelectedPin() {
+        if (pinList.SelectedIndices.Count == 0) { status.Text = "请先在下方地址表中选中一行。"; return; }
+        int idx = pinList.SelectedIndices[0];
+        var e = savedEntries[idx];
+        numbers.RemoveLock(e.Address);
+        savedEntries.RemoveAt(idx);
+        RefreshPinList();
+        RefreshList();
+        UpdateButtons();
+        status.Text = "已从地址表移除「" + e.Label + "」。";
+    }
+
     void SaveScheme() {
         var locks = numbers.GetLocks();
         var items = new List<SchemeItem>();
         var added = new HashSet<long>();
+        foreach (var e in savedEntries) {
+            double v = 0;
+            bool isLocked = numbers.IsLocked(e.Address);
+            if (isLocked) {
+                var lk = locks.Find(x => x.Address == e.Address);
+                v = lk != null ? lk.Value : 0;
+            } else {
+                numbers.TryReadValue(e.Address, e.Kind, out v);
+            }
+            items.Add(new SchemeItem { Label = e.Label ?? "固定项", Address = e.Address, Kind = (int)e.Kind, Value = v, Locked = isLocked });
+            added.Add(e.Address);
+        }
         foreach (var l in locks) {
+            if (added.Contains(l.Address)) continue;
             items.Add(new SchemeItem { Label = l.Label ?? "锁定项", Address = l.Address, Kind = (int)l.Kind, Value = l.Value, Locked = true });
             added.Add(l.Address);
         }
@@ -802,15 +1015,15 @@ sealed class NumberWindow : Form {
             }
         }
         if (items.Count == 0) {
-            status.Text = "请先筛选出少量结果或添加锁定项，再保存方案。";
+            status.Text = "请先加入地址表或添加锁定项，再保存方案。";
             return;
         }
         using (var dlg = new SaveFileDialog { Filter = "AGY 内存方案 (*.agymem.json)|*.agymem.json", FileName = game.ProcessName + ".agymem.json" }) {
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             try {
-                var payload = new SchemeFile { App = "AGYBox-3.1", Process = game.ProcessName, SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Items = items };
+                var payload = new SchemeFile { App = "AGYBox-3.4", Process = game.ProcessName, SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Items = items };
                 File.WriteAllText(dlg.FileName, new JavaScriptSerializer().Serialize(payload), Encoding.UTF8);
-                status.Text = "已保存 " + items.Count + " 项修改方案：" + Path.GetFileName(dlg.FileName);
+                status.Text = "已保存 " + items.Count + " 项地址表方案：" + Path.GetFileName(dlg.FileName);
             } catch (Exception e) { status.Text = "保存方案失败：" + e.Message; }
         }
     }
@@ -831,15 +1044,17 @@ sealed class NumberWindow : Form {
                     double live;
                     if (!numbers.TryReadValue(it.Address, k, out live)) continue;
                     loaded.Add(new HitItem { Address = it.Address, Kind = k, LastValue = live });
+                    PinAddress(it.Address, k, string.IsNullOrEmpty(it.Label) ? "方案项" : it.Label);
                     if (it.Locked) {
                         try { numbers.SetLock(it.Address, k, it.Value, it.Label ?? "方案项"); lockCount++; } catch { }
                     }
                 }
                 numbers.ReplaceHits(loaded);
                 RefreshList();
+                RefreshPinList();
                 UpdateButtons();
                 status.Text = loaded.Count > 0
-                    ? "已加载 " + loaded.Count + " 项有效地址（自动恢复锁定 " + lockCount + " 项）！"
+                    ? "已加载 " + loaded.Count + " 项到地址表（自动恢复锁定 " + lockCount + " 项）！"
                     : "方案中的地址在当前进程中不可读（重启游戏后动态地址可能已改变，请重新搜索）。";
             } catch (Exception e) { status.Text = "加载方案失败：" + e.Message; }
         }
